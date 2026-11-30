@@ -7,7 +7,7 @@
 import type { Config, Context } from "@netlify/functions";
 import { getStore } from "@netlify/blobs";
 import { getDatabase } from "@netlify/database";
-import { randomBytes } from "node:crypto";
+import { randomBytes, timingSafeEqual, createHash } from "node:crypto";
 import { readSession, userFromToken, json, unauthorized, sameOrigin } from "../lib/auth.mts";
 
 const TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/heic", "application/pdf", "application/xml", "text/xml"]);
@@ -17,9 +17,19 @@ const store = () => getStore({ name: "files", consistency: "strong" });
 const partKey = (id: string, n: number) => (n === 0 ? id : `${id}/p${n}`);
 const ID_RE = /^[a-f0-9]{32}$/;
 
+// Datenübernahme: mit IMPORT_TOKEN darf die bisherige Kennung (x-id) behalten werden
+function importAllowed(req: Request): boolean {
+  const want = Netlify.env.get("IMPORT_TOKEN") || "";
+  const got = req.headers.get("x-import-token") || "";
+  if (want.length < 32 || !got) return false;
+  const a = createHash("sha256").update(want).digest(), b = createHash("sha256").update(got).digest();
+  return timingSafeEqual(a, b);
+}
+
 export default async (req: Request, context: Context) => {
   if (!sameOrigin(req)) return json({ error: "Nicht erlaubt." }, 403);
-  const user = readSession(context) || (req.method === "POST" ? await userFromToken(req) : null);
+  const importing = importAllowed(req);
+  const user = readSession(context) || (importing ? "import" : null) || (req.method === "POST" ? await userFromToken(req) : null);
   if (!user) return unauthorized();
   const db = getDatabase();
   const { id, n } = context.params;
@@ -35,7 +45,9 @@ export default async (req: Request, context: Context) => {
     const parts = Math.min(MAX_PARTS, Math.max(1, Number(req.headers.get("x-parts")) || 1));
     const body = await req.arrayBuffer();
     if (!body.byteLength || body.byteLength > MAX_PART) return json({ error: "Teil zu groß oder leer." }, 413);
-    const newId = randomBytes(16).toString("hex");
+    const wantId = importing ? (req.headers.get("x-id") || "") : "";
+    const newId = ID_RE.test(wantId) ? wantId : randomBytes(16).toString("hex");
+    if (wantId) await db.sql`DELETE FROM files WHERE id = ${newId}`;
     await store().set(partKey(newId, 0), body);
     await db.sql`INSERT INTO files (id, type, size, parts, complete, created_by) VALUES (${newId}, ${type}, ${body.byteLength}, ${parts}, ${parts === 1}, ${user})`;
     return json({ id: newId, parts });
