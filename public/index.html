@@ -155,6 +155,11 @@ header.top{display:flex;align-items:center;justify-content:space-between;gap:12p
 .kcard .kd b{display:block}
 .kcard .kd small{color:var(--muted)}
 .ksub{font-size:.95rem}
+.imgact{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:6px 0 2px}
+.pill.neu{background:var(--accent);color:#fff}
+.exnew{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 10px;padding:10px 12px;border-radius:12px;background:var(--accent-soft)}
+.exnew label{display:flex;gap:8px;align-items:center;font-weight:600}
+.exinfo{font-size:.85rem;color:var(--muted);display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}
 .pill.priv{background:var(--other-soft);color:var(--other)}
 .checkbar{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;border:1px solid var(--warn);background:var(--warn-soft);color:var(--warn);border-radius:12px;padding:12px 14px;font-weight:700;text-align:left}
 .checkbar::after{content:"Jetzt prüfen ›";white-space:nowrap}
@@ -277,6 +282,7 @@ dialog::backdrop{background:rgba(10,20,16,.55)}
       <button class="chip" data-f="karte" aria-pressed="false" type="button">EC / Karte</button>
       <button class="chip" data-f="sonstig" aria-pressed="false" type="button">Sonstige</button>
       <button class="chip" data-f="pruefen" aria-pressed="false" type="button">Zu prüfen</button>
+      <button class="chip" data-f="neu" aria-pressed="false" type="button" id="chipNeu" hidden>Neu</button>
     </div>
   </div>
 
@@ -300,6 +306,7 @@ dialog::backdrop{background:rgba(10,20,16,.55)}
 
   <section class="exports" id="exportBox" aria-label="Export">
     <h2 id="exTitle">Export</h2>
+    <div class="exnew" id="exNewBox" hidden><label><input type="checkbox" id="exNurNeu" checked> <span id="exNewTxt">Nur neue Belege</span></label></div>
     <button class="btn primary big" type="button" data-ex="paket">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12m0 0-4-4m4 4 4-4"/><path d="M4 20h16"/></svg>
       Monat komplett exportieren</button>
@@ -318,8 +325,9 @@ dialog::backdrop{background:rgba(10,20,16,.55)}
       <button class="btn" type="button" data-ex="kasse">Kassenbuch · CSV<small>Bar-Ausgaben als Tabelle mit Semikolon</small></button>
     </div></details>
     <p class="status" id="exStatus"></p>
+    <p class="exinfo" id="exInfo"><span id="exInfoTxt"></span><button class="btn small ghost" type="button" id="exMarkAll">Alle als exportiert markieren</button></p>
     <button class="btn small" type="button" id="btnDatev">DATEV-Einstellungen (Kontenrahmen, Konten, Berater-Nr.)</button>
-    <p class="notice">Hinweis: Diese App bereitet Belege für DATEV vor. Sie ist selbst kein GoBD-konformes Kassenbuch. Das Kassenbuch wird in der Hotelsoftware geführt. Belegnummern werden beim Export je Monat nach Datum vergeben.</p>
+    <p class="notice">Hinweis: Diese App bereitet Belege für DATEV vor. Sie ist selbst kein GoBD-konformes Kassenbuch. Das Kassenbuch wird in der Hotelsoftware geführt. Belegnummern werden beim Export je Monat nach Datum vergeben. Nachgereichte Belege bekommen danach die nächste freie Nummer, bereits exportierte behalten ihre.</p>
   </section>
 </div>
 
@@ -328,7 +336,10 @@ dialog::backdrop{background:rgba(10,20,16,.55)}
     <div class="dhead"><h3 id="dTitle">Beleg</h3><button class="iconbtn" type="button" id="dClose" aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
     <div class="dbody">
       <div class="imgs" id="dImgs" title="Antippen zum Vergrößern"></div>
+      <div class="imgact"><button class="btn small" type="button" id="dAddFoto">+ Foto hinzufügen</button><button class="btn small ghost" type="button" id="dDelFoto" hidden>Letztes Foto entfernen</button><input type="file" id="inAddFoto" accept="image/*" multiple hidden></div>
+      <p class="status" id="dFotoMsg" hidden></p>
       <p class="aihint" id="dHint" hidden></p>
+      <p class="exinfo" id="dExp" hidden><span id="dExpTxt"></span><button class="btn small ghost" type="button" id="dExpReset">Als neu markieren</button></p>
       <div class="form">
         <div class="fld" data-k="datum"><label for="fDatum">Kaufdatum</label><input type="date" id="fDatum"></div>
         <div class="fld" data-k="betrag"><label for="fBetrag">Betrag brutto (€)</label><input id="fBetrag" inputmode="decimal" placeholder="0,00"></div>
@@ -896,7 +907,7 @@ async function reread(b){
     let colorAI=null, tse=null;
     for (const id of b.bildIds||[]){ const bl = await getBlob(id); const im = await loadImg(bl); if (!colorAI) colorAI = await toBlob(canvasOf(im,1400),0.8); if (!tse) try { tse = await findQR(canvasOf(im,2600)); } catch(e){} for (const s of slices(enhance(canvasOf(im,2200)))) forAI.push(await toBlob(s,0.82)); }
     const r = normAI(await readReceipt(forAI, colorAI)); if (tse) applyTSE(r, tse); else r.qrHinweis = null; if (b.originalExt==="pdf" || (b.originalId && !b.originalExt)) r.quelle="digital";
-    await col.doc(b.id).update({...r, monat: r.datum ? r.datum.slice(0,7) : b.monat, status:"fertig", geprueft:false});
+    await col.doc(b.id).update({...r, monat: r.datum ? r.datum.slice(0,7) : b.monat, status:"fertig", geprueft:false, ...(b.exportiert?{nachExportGeaendert:Date.now()}:{})});
     dlg.close(); toast("Neu ausgelesen.");
   } catch(e){ toast("Auslesen fehlgeschlagen. Bitte Werte selbst eintragen."); }
   finally { btn.disabled=false; btn.textContent="Neu auslesen"; }
@@ -945,8 +956,19 @@ function months(){
 }
 function renderMonths(){
   const sel=$("#selM"), ms=months(); sel.replaceChildren();
-  for (const m of ms){ const o=document.createElement("option"); o.value=m; const n=belege.filter(b=>b.monat===m).length; o.textContent=mLabel(m)+(n?` (${n})`:""); sel.append(o); }
+  for (const m of ms){ const o=document.createElement("option"); o.value=m; const n=belege.filter(b=>b.monat===m).length; const nn=neuIn(m); o.textContent=mLabel(m)+(n?` (${n})`:"")+(nn?` · ${nn} neu`:""); sel.append(o); }
   sel.value=curM;
+}
+/* ---------- Exportstatus ---------- */
+const exportRelevant = b => b.bereich==="geschaeft" || einlBon(b);
+const monthExported = m => belege.some(b=>b.monat===m && b.exportiert);
+const isNeu = b => !b.exportiert && exportRelevant(b) && monthExported(b.monat);
+const neuIn = m => monthExported(m) ? belege.filter(b=>b.monat===m && !b.exportiert && exportRelevant(b)).length : 0;
+const fmtTs = t => { const d=new Date(t); return d.toLocaleDateString("de-DE")+" "+d.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"}); };
+async function markExported(list, field, nrs){
+  const now=Date.now(), todo=list.filter(b=>b && b.id && !b[field]);
+  let i=0; const work=async()=>{ while(i<todo.length){ const b=todo[i++]; const u={[field]:now}; if (field==="exportiert" && nrs && b.nr) u.exportNr=b.nr; try { await col.doc(b.id).update(u); } catch(e){} } };
+  await Promise.all(Array.from({length:Math.min(6,todo.length)}, work));
 }
 const cardUnknown = b => isKarte(b.zahlart) && !b._karte && !b.bereichManuell;
 const needsCheck = b => cardUnknown(b) || (!b.geprueft && (b.status!=="fertig" || (b.unsicher||[]).length>0 || b.betrag==null || !b.datum || b.zahlart==="unbekannt" || dupOf(b)));
@@ -980,10 +1002,16 @@ function render(){
     $("#sEc").textContent = fmtE(sum(all.filter(b=>isKarte(b.zahlart))));
   }
   $("#sCnt").textContent = all.length; $("#sChk").textContent = all.filter(needsCheck).length;
+  const nNeu = priv ? 0 : neuIn(curM), chN=$("#chipNeu"); chN.hidden = !nNeu; chN.textContent = nNeu ? `Neu (${nNeu})` : "Neu";
+  if (filt==="neu" && !nNeu){ filt="alle"; document.querySelectorAll("#chips .chip").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.f==="alle"))); }
+  $("#exNewBox").hidden = !nNeu; $("#exNewTxt").textContent = nNeu===1 ? "Nur den 1 neuen Beleg exportieren (noch nicht exportiert)" : `Nur die ${nNeu} neuen Belege exportieren (noch nicht exportiert)`;
+  { const ex=belege.filter(b=>b.monat===curM && b.exportiert && exportRelevant(b)), rel=belege.filter(b=>b.monat===curM && exportRelevant(b) && b.status!=="lesen"), last=Math.max(0,...ex.map(b=>b.exportiert));
+    $("#exInfoTxt").textContent = !rel.length ? "" : !ex.length ? "Dieser Monat wurde noch nicht exportiert." : nNeu ? `Zuletzt exportiert am ${fmtTs(last)}. Seitdem ${nNeu} neue${nNeu===1?"r":""} Beleg${nNeu===1?"":"e"}.` : `Alle Belege exportiert, zuletzt am ${fmtTs(last)}.`;
+    $("#exMarkAll").hidden = !rel.some(b=>!b.exportiert); }
   $("#exTitle").textContent = "Export " + mLabel(curM); renderZiele(); $("#exDatevBtn").hidden = datevCfg.stapel!=="karte";
   const nChk = all.filter(b=>needsCheck(b) && b.status!=="lesen").length, cb=$("#checkBar");
   cb.hidden = !nChk; cb.textContent = nChk===1 ? "1 Beleg ist zu prüfen" : `${nChk} Belege sind zu prüfen`;
-  const items = all.filter(b => filt==="alle" || (filt==="bar"&&b.zahlart==="bar") || (filt==="karte"&&isKarte(b.zahlart)) || (filt==="sonstig"&&!isKarte(b.zahlart)&&b.zahlart!=="bar") || (filt==="pruefen"&&needsCheck(b))).slice().reverse();
+  const items = all.filter(b => filt==="alle" || (filt==="bar"&&b.zahlart==="bar") || (filt==="karte"&&isKarte(b.zahlart)) || (filt==="sonstig"&&!isKarte(b.zahlart)&&b.zahlart!=="bar") || (filt==="pruefen"&&needsCheck(b)) || (filt==="neu"&&isNeu(b))).slice().reverse();
   const list=$("#list"); list.replaceChildren();
   if (!items.length){ const e=document.createElement("div"); e.className="empty";
     e.textContent = all.length ? "Keine Belege für diesen Filter." : priv ? `Keine privaten Belege in ${mLabel(curM)}. Belege mit einer privaten Karte landen automatisch hier.` : `Noch keine Belege für ${mLabel(curM)}. Tippen Sie oben auf „Foto aufnehmen“ oder wählen Sie Bilder und PDFs aus.`; list.append(e); return; }
@@ -996,6 +1024,8 @@ function render(){
     const s=document.createElement("div"); s.className="rsub";
     const dt=document.createElement("span"); dt.className="mono"; dt.textContent = b.datum ? fmtD(b.datum) : "ohne Datum"; s.append(dt);
     s.append(pill((ZA[b.zahlart]||"Unbekannt") + (b.karteEnd ? " …"+b.karteEnd : ""), b.zahlart||"unbekannt"));
+    if (isNeu(b)) s.append(pill("Neu","neu"));
+    else if (b.exportiert && b.nachExportGeaendert) s.append(pill("nach Export geändert","warn"));
     if (cardUnknown(b)) s.append(pill(b.karteEnd ? "Karte unbekannt" : "Karte zuordnen","warn"));
     if (einlBon(b)) s.append(pill("Einlage "+fmtE(b._einlageSum),"pe"));
     if (b._entnahme) s.append(pill(b.zahlart==="bar" ? "Privat aus Kasse" : "Privat · Geschäftskarte","pe"));
@@ -1016,12 +1046,14 @@ function phThumb(){ const d=document.createElement("div"); d.className="thumb ph
 function pill(txt,cls){ const p=document.createElement("span"); p.className="pill "+cls; p.textContent=txt; return p; }
 
 /* ---------- Bearbeiten ---------- */
+function addDlgImg(b, bid){ const im=$("#dImgs"); const i=document.createElement("img"); i.alt="Belegbild"; i.onerror=()=>{ i.onerror=null; if (b.thumbData && /^data:image\/jpeg;base64,/.test(b.thumbData) && bid===(b.bildIds||[])[0]) i.src=b.thumbData; else { const d=document.createElement("div"); d.className="imgErr"; d.textContent="Bild konnte nicht geladen werden. Bitte später erneut öffnen."; i.replaceWith(d); } }; setImg(i,bid); im.append(i); return i; }
+function updFotoBtns(b){ const n=(b.bildIds||[]).length, add=b.zusatzFotos||[]; $("#dDelFoto").hidden = !add.length || n<2; $("#dAddFoto").textContent = n ? "+ Weiteres Foto hinzufügen" : "+ Foto hinzufügen"; }
 const dlg=$("#dlg"); let cur=null, curZ="unbekannt";
 function openDlg(id){
   const b = belege.find(x=>x.id===id); if (!b) return; cur=b;
   $("#dTitle").textContent = b.haendler || "Beleg";
-  const im=$("#dImgs"); im.replaceChildren(); im.classList.remove("zoom");
-  for (const bid of b.bildIds||[]){ const i=document.createElement("img"); i.alt="Belegbild"; i.onerror=()=>{ i.onerror=null; if (b.thumbData && /^data:image\/jpeg;base64,/.test(b.thumbData)) i.src=b.thumbData; else { const d=document.createElement("div"); d.className="imgErr"; d.textContent="Bild konnte nicht geladen werden. Bitte später erneut öffnen."; i.replaceWith(d); } }; setImg(i,bid); im.append(i); }
+  const im=$("#dImgs"); im.replaceChildren(); im.classList.remove("zoom"); $("#dFotoMsg").hidden=true; updFotoBtns(b);
+  for (const bid of b.bildIds||[]) addDlgImg(b, bid);
   if (!(b.bildIds||[]).length){ const d=document.createElement("div"); d.className="imgErr"; d.textContent="Zu diesem Beleg ist kein Bild gespeichert."; im.append(d); }
   im.onclick=()=>im.classList.toggle("zoom");
   renderPos(b);
@@ -1033,6 +1065,7 @@ function openDlg(id){
   document.querySelectorAll(".fld[data-k]").forEach(f=>{ const k=f.dataset.k; f.classList.toggle("unsure", uns.has(k) || ((k==="mwst19"||k==="mwst7") && uns.has("mwst"))); });
   $("#fZahl").classList.toggle("unsure", uns.has("zahlart"));
   $(".fld[data-k=karte]").classList.toggle("unsure", cardUnknown(b));
+  { const de=$("#dExp"); de.hidden=!b.exportiert; if (b.exportiert) $("#dExpTxt").textContent = `Exportiert am ${fmtTs(b.exportiert)}${b.exportNr?" als "+b.exportNr:""}.` + (b.nachExportGeaendert ? " Danach geändert." : ""); }
   const h=$("#dHint"); const msgs=[]; if (b.qrHinweis && !b.geprueft) msgs.push("▣ "+b.qrHinweis); else if (b.tse?.summe!=null) msgs.push(`▣ QR-Code der Kasse gelesen: ${fmtE(b.tse.summe)}${b.tse.bar>0&&!(b.tse.unbar>0)?", bar":b.tse.unbar>0&&!(b.tse.bar>0)?", Karte":""}${b.tse.datum?", "+fmtD(b.tse.datum):""}${b.tse.uhrzeit?" "+b.tse.uhrzeit+" Uhr":""}.`); if (b.handschrift) msgs.push(`✍ Handschriftlich vermerkt: „${b.handschrift}“` + "."); if (b.hinweis) msgs.push(b.hinweis);
   if (cardUnknown(b)) msgs.push(b.karteEnd ? `Die Karte …${b.karteEnd} ist noch unbekannt. Bitte unten zuordnen, dann merkt sich die App die Karte.` : "Keine Kartennummer erkannt. Bitte die letzten 4 Ziffern eintragen oder den Bereich wählen."); if (dupOf(b)&&!b.geprueft) msgs.push("Ein Beleg mit gleichem Datum, Händler und Betrag ist schon vorhanden.");
   h.textContent=msgs.join(" "); h.hidden=!msgs.length;
@@ -1085,6 +1118,7 @@ $("#dSave").onclick=async()=>{
   const upd={ ...extra, datum, betrag, zahlart:curZ, haendler:$("#fHaendler").value.trim().slice(0,60), kategorie:$("#fKat").value, artikel:$("#fArt").value.trim().slice(0,120),
     belegnummer:$("#fBnr").value.trim().slice(0,40), quelle:$("#fQuelle").value, mwst:mw, monat: datum?datum.slice(0,7):cur.monat, geprueft:true, unsicher:[], status: cur.status==="lesen"?"lesen":"fertig", hinweis:null };
   const savedId=cur.id, moved = datum && datum.slice(0,7)!==curM;
+  if (cur.exportiert) upd.nachExportGeaendert = Date.now();
   try { await col.doc(savedId).update(upd); dlg.close();
     const nx = nextCheck(savedId);
     if (nx){ toast(moved ? "Gespeichert, liegt jetzt in "+mLabel(datum.slice(0,7))+". Nächster Beleg." : "Gespeichert. Nächster Beleg."); setTimeout(()=>openDlg(nx.id), 150); }
@@ -1094,10 +1128,31 @@ $("#dSave").onclick=async()=>{
 $("#dDel").onclick=async()=>{
   const btn=$("#dDel");
   if (!btn.classList.contains("armed")){ btn.classList.add("armed"); btn.textContent="Wirklich löschen?"; return; }
-  const b=cur; try { await col.doc(b.id).delete(); for (const id of [...(b.bildIds||[]), b.thumbId, b.originalId].filter(Boolean)) await delImg(id); dlg.close(); toast("Beleg gelöscht."); updStore(); }
+  const b=cur; try { await col.doc(b.id).delete(); for (const id of [...new Set([...(b.bildIds||[]), ...(b.zusatzFotos||[]), b.thumbId, b.originalId].filter(Boolean))]) await delImg(id); dlg.close(); toast("Beleg gelöscht."); updStore(); }
   catch(e){ toast("Löschen fehlgeschlagen."); }
 };
 $("#dRe").onclick=()=>cur&&reread(cur);
+// Weitere Fotos zu einem Beleg (lange Bons, mehrseitige Rechnungen, Rückseite)
+$("#dAddFoto").onclick=()=>$("#inAddFoto").click();
+$("#inAddFoto").onchange=async e=>{ const files=[...e.target.files]; e.target.value=""; if (!cur || !files.length) return;
+  const b=cur, msg=$("#dFotoMsg"), btn=$("#dAddFoto"); btn.disabled=true; msg.hidden=false;
+  try { const ids=[...(b.bildIds||[])], add=[...(b.zusatzFotos||[])];
+    for (let k=0;k<files.length;k++){ msg.textContent=`Foto ${k+1} von ${files.length} wird gespeichert …`;
+      const big=canvasOf(await loadImg(files[k]),2600); const id=await storeDisplay(canvasOf(autoCrop(big),2000)); ids.push(id); add.push(id); }
+    const u={bildIds:ids, zusatzFotos:add}; if (b.exportiert) u.nachExportGeaendert=Date.now();
+    await col.doc(b.id).update(u); b.bildIds=ids; b.zusatzFotos=add;
+    for (const id of add.slice(-files.length)) addDlgImg(b,id); updFotoBtns(b);
+    msg.textContent = `${files.length===1?"Foto":"Fotos"} hinzugefügt. Der Beleg hat jetzt ${ids.length} Fotos. Mit „Neu auslesen“ werden alle zusammen gelesen.`;
+  } catch(err){ msg.textContent = germanErr(err, "Foto speichern"); }
+  finally { btn.disabled=false; } };
+$("#dDelFoto").onclick=async()=>{ const b=cur; if (!b) return; const btn=$("#dDelFoto");
+  if (!btn.classList.contains("armed")){ btn.classList.add("armed"); btn.textContent="Wirklich entfernen?"; return; }
+  btn.classList.remove("armed"); btn.textContent="Letztes Foto entfernen";
+  const add=[...(b.zusatzFotos||[])], last=add.pop(); if (!last) return; const ids=(b.bildIds||[]).filter(x=>x!==last);
+  try { await col.doc(b.id).update({bildIds:ids, zusatzFotos:add}); await delImg(last); b.bildIds=ids; b.zusatzFotos=add;
+    const im=$("#dImgs"); im.replaceChildren(); for (const id of ids) addDlgImg(b,id); updFotoBtns(b); } catch(e){ toast("Entfernen fehlgeschlagen."); } };
+$("#dExpReset").onclick=async()=>{ if (!cur) return; const D={__delete__:true};
+  try { await col.doc(cur.id).update({exportiert:D, kbExportiert:D, exportNr:D, nachExportGeaendert:D}); $("#dExp").hidden=true; toast("Beleg gilt wieder als neu."); } catch(e){ toast("Ändern fehlgeschlagen."); } };
 const nextCheck = (exceptId) => monthItems().find(b=>b.id!==exceptId && needsCheck(b) && b.status!=="lesen");
 $("#checkBar").onclick=()=>{ const n=nextCheck(); if (n) openDlg(n.id); };
 
@@ -1246,7 +1301,12 @@ drop.addEventListener("drop",e=>{e.preventDefault(); drop.classList.remove("over
 document.addEventListener("paste",e=>{ const fs=[...(e.clipboardData?.files||[])].filter(f=>/^image\/|pdf/.test(f.type)); if (fs.length) enqueue(fs); });
 
 /* ---------- Export ---------- */
-function numbered(){ const items=belege.filter(b=>b.monat===curM && (b.bereich==="geschaeft" || einlBon(b))).sort((a,b)=>(a.datum||"9999").localeCompare(b.datum||"9999") || a.erstellt-b.erstellt); const [y,m]=curM.split("-"); return items.map((b,i)=>({...b, nr:`${y}${m}-${String(i+1).padStart(3,"0")}`})); }
+function numbered(){ const items=belege.filter(b=>b.monat===curM && (b.bereich==="geschaeft" || einlBon(b))).sort((a,b)=>(a.datum||"9999").localeCompare(b.datum||"9999") || a.erstellt-b.erstellt); const [y,m]=curM.split("-"), pre=`${y}${m}-`, pad=i=>pre+String(i).padStart(3,"0");
+  // Bereits exportierte Belege behalten ihre Nummer, nachgereichte bekommen die nächsten freien Nummern
+  const fest=b=>b.exportiert && b.exportNr && b.exportNr.startsWith(pre) ? b.exportNr : null;
+  let max=0; for (const b of items){ const f=fest(b); if (f) max=Math.max(max, parseInt(f.slice(pre.length),10)||0); }
+  if (!max) return items.map((b,i)=>({...b, nr:pad(i+1)}));
+  return items.map(b=>({...b, nr: fest(b) || pad(++max)})); }
 function vatRows(b){ // eine Zeile je Steuersatz, wie im Kassenbuch üblich
   const mw=(b.mwst||[]).filter(x=>x.satz!=null);
   if (mw.length<=1) return [{brutto:b.betrag, satz: mw[0]?.satz ?? "", steuer: mw[0]?.steuer ?? null}];
@@ -1316,11 +1376,24 @@ async function buildPdf(list, st, mode="beides"){
     } catch(e){} }
   return doc.output("arraybuffer");
 }
+async function imgsToPdf(ids){
+  if (!window.jspdf) throw new Error("PDF-Modul nicht geladen");
+  const {jsPDF}=window.jspdf; let doc=null;
+  for (const id of ids){ const c=canvasOf(await loadImg(await getBlob(id)),2200); const w=c.width, h=c.height;
+    const pw=210, ph=297, m=6, sc=Math.min((pw-2*m)/w,(ph-2*m)/h);
+    if (!doc) doc=new jsPDF({unit:"mm",format:"a4"}); else doc.addPage();
+    doc.addImage(c.toDataURL("image/jpeg",0.85),"JPEG",(pw-w*sc)/2,m,w*sc,h*sc); }
+  if (!doc) throw new Error("keine Bilder"); return doc.output("arraybuffer");
+}
 async function addImages(z, list, st){
   let k=0;
   await pmap(list, 6, async b=>{ const kr=kontRows(b).slice().sort((a,c)=>Math.abs(c.brutto)-Math.abs(a.brutto)); const ktos=[...new Set(kr.map(r=>r.konto))].slice(0,3).join("+");
     const base=`${b.datum||"ohne-Datum"}_${safeName(b.haendler)||"Beleg"}_${fmtN(b.bereich==="privat"?b._einlageSum:b.betrag).replace(",","-")||"0"}EUR_${zielOf(b).replace(/ /g,"-")}${ktos?"_Kto"+ktos:""}${b._entnahme?(b.zahlart==="bar"?"_Privat-aus-Kasse":"_Privatentnahme"):b.bereich==="privat"?"_Einlage":b.zahlart==="privatkarte"?"_Privateinlage-private-Karte":""}_${b.nr}`;
     const ids=b.bildIds||[]; st.textContent=`Belegbilder: ${++k} von ${list.length} …`;
+    const extra=(b.zusatzFotos||[]).filter(x=>ids.includes(x));
+    if (extra.length || (!b.originalId && ids.length>1)){ // mehrere Fotos: eine PDF-Datei je Beleg
+      const pages = extra.length && b.originalId && b.originalExt && b.originalExt!=="pdf" ? [b.originalId, ...ids.filter(x=>x!==ids[0])] : ids;
+      try { z.file(base+".pdf", await imgsToPdf(pages)); return; } catch(e){} }
     if (b.originalId){ try { z.file(base+"."+(b.originalExt||"pdf"), await (await getBlob(b.originalId)).arrayBuffer()); return; } catch(e){} }
     for (let i=0;i<ids.length;i++){ try { z.file(base+(ids.length>1?`_S${i+1}`:"")+".jpg", await (await getBlob(ids[i])).arrayBuffer()); } catch(e){} } });
 }
@@ -1425,8 +1498,14 @@ function renderZiele(){ const el=$("#zipZiele"); if (!el) return; el.replaceChil
   const m=new Map(); for (const b of ls){ const k=zielOf(b); m.set(k,(m.get(k)||0)+1); }
   for (const [k,n] of [...m.entries()].sort()){ const bt=document.createElement("button"); bt.type="button"; bt.className="btn"; bt.textContent=`Belege ${k} · ZIP`; const sm=document.createElement("small"); sm.textContent=`${n} Beleg${n===1?"":"e"} zum Hochladen in DATEV (${k})`; bt.append(sm); bt.onclick=()=>doExport("zip:"+k, bt); el.append(bt); } }
 async function doExport(kind, btn){
-  const list=numbered(); const st=$("#exStatus"); const tag=curM;
-  if (!list.length){ st.textContent="Für "+mLabel(curM)+" gibt es noch keine Belege."; return; }
+  const alle=numbered(); const st=$("#exStatus");
+  const nurNeu = !$("#exNewBox").hidden && $("#exNurNeu").checked;
+  const kbFeld = kind==="kbpdf"||kind==="kbxlsx"||kind==="kasse";
+  const list = nurNeu ? alle.filter(b=>!(kbFeld ? (b.kbExportiert||b.exportiert) : b.exportiert)) : alle;
+  const tag = curM + (nurNeu ? "_Nachtrag_" + new Date().toISOString().slice(0,10) : "");
+  if (!alle.length){ st.textContent="Für "+mLabel(curM)+" gibt es noch keine Belege."; return; }
+  if (!list.length){ st.textContent="Keine neuen Belege für diesen Export."; return; }
+  const done=[]; // was an die Buchhaltung ging, wird als exportiert markiert
   const bar=list.filter(b=>b.zahlart==="bar" && b.bereich!=="privat"), kar=list.filter(b=>isKarte(b.zahlart) && b.bereich!=="privat");
   btn.disabled=true;
   try {
@@ -1440,26 +1519,31 @@ async function doExport(kind, btn){
       const bz=root.folder("2_Belege_einzeln_fuer_DATEV"); const zg=new Map(); for (const b of list){ const k=zielOf(b); if (!zg.has(k)) zg.set(k,[]); zg.get(k).push(b); }
       for (const [k, l] of zg) await addImages(bz.folder(k), l, st);
       st.textContent="Paket wird gepackt …";
-      await save(`Monatspaket_${tag}.zip`, await z.generateAsync({type:"uint8array", compression:"STORE"})); st.textContent+=warnOpen(list);
+      await save(`Monatspaket_${tag}.zip`, await z.generateAsync({type:"uint8array", compression:"STORE"})); st.textContent+=warnOpen(list); done.push(["exportiert", list]);
     }
-    else if (kind==="kbpdf"){ await save(`Kassenbuch-Liste_${tag}.pdf`, kbPdf(kb)); st.textContent+=warnOpen(kb); }
-    else if (kind==="kbxlsx"){ await save(`Kassenbuch-Liste_${tag}.xlsx`, kbXlsx(kb)); st.textContent+=warnOpen(kb); }
+    else if (kind==="kbpdf"){ if(!kb.length){st.textContent="Keine Kassenbuch-Belege dabei.";return;} await save(`Kassenbuch-Liste_${tag}.pdf`, kbPdf(kb)); st.textContent+=warnOpen(kb); done.push(["kbExportiert", kb]); }
+    else if (kind==="kbxlsx"){ if(!kb.length){st.textContent="Keine Kassenbuch-Belege dabei.";return;} await save(`Kassenbuch-Liste_${tag}.xlsx`, kbXlsx(kb)); st.textContent+=warnOpen(kb); done.push(["kbExportiert", kb]); }
     else if (kind==="kontpdf"){ await save(`Kontierung_${tag}.pdf`, kontPdf(list)); st.textContent+=warnOpen(list); }
     else if (kind==="kontxlsx"){ await save(`Kontierung_${tag}.xlsx`, kontXlsx(list)); st.textContent+=warnOpen(list); }
     else if (kind==="kasse"){ if(!bar.length){st.textContent="Keine Barbelege in "+mLabel(curM)+".";return;}
-      await save(`Kassenbuch_Bar_${tag}.csv`, csv(kasseRows(bar))); st.textContent+=warnOpen(bar); }
+      await save(`Kassenbuch_Bar_${tag}.csv`, csv(kasseRows(bar))); st.textContent+=warnOpen(bar); done.push(["kbExportiert", bar]); }
     else if (kind==="datev"){ const sl=stapelList(list); if (!sl.length){ st.textContent="Keine Kartenzahlungen in "+mLabel(curM)+"."; return; }
-      await save(`EXTF_Buchungsstapel_Karten_${tag}.csv`, datevCsv(sl)); st.textContent += (datevCfg.berater&&datevCfg.mandant ? "" : " Hinweis: Berater- und Mandantennummer fehlen noch (DATEV-Einstellungen).") + warnOpen(sl); }
+      await save(`EXTF_Buchungsstapel_Karten_${tag}.csv`, datevCsv(sl)); done.push(["exportiert", sl]); st.textContent += (datevCfg.berater&&datevCfg.mandant ? "" : " Hinweis: Berater- und Mandantennummer fehlen noch (DATEV-Einstellungen).") + warnOpen(sl); }
     else if (kind==="positionen"){ await save(`Einzelartikel_${tag}.xlsx`, positionenXlsx(list)); }
     else if (kind==="bilderpdf"){ await save(`Bonbilder_${tag}.pdf`, await buildPdf(list, st, "bilder")); }
     else if (kind==="zip" || kind.startsWith("zip:")){ if (!window.JSZip) throw new Error("ZIP-Modul nicht geladen");
       const ziel = kind.startsWith("zip:") ? kind.slice(4) : null; const z=new JSZip();
-      if (ziel){ const l=list.filter(b=>zielOf(b)===ziel); if (!l.length){ st.textContent="Keine Belege für "+ziel+"."; return; } await addImages(z, l, st); await save(`Belege_${safeName(ziel)}_${tag}.zip`, await z.generateAsync({type:"uint8array", compression:"STORE"})); }
-      else { const zg=new Map(); for (const b of list){ const k=zielOf(b); if (!zg.has(k)) zg.set(k,[]); zg.get(k).push(b); } for (const [k,l] of zg) await addImages(z.folder(k), l, st); await save(`Belege_einzeln_${tag}.zip`, await z.generateAsync({type:"uint8array", compression:"STORE"})); } }
+      if (ziel){ const l=list.filter(b=>zielOf(b)===ziel); if (!l.length){ st.textContent="Keine Belege für "+ziel+"."; return; } await addImages(z, l, st); await save(`Belege_${safeName(ziel)}_${tag}.zip`, await z.generateAsync({type:"uint8array", compression:"STORE"})); done.push(["exportiert", l]); }
+      else { const zg=new Map(); for (const b of list){ const k=zielOf(b); if (!zg.has(k)) zg.set(k,[]); zg.get(k).push(b); } for (const [k,l] of zg) await addImages(z.folder(k), l, st); await save(`Belege_einzeln_${tag}.zip`, await z.generateAsync({type:"uint8array", compression:"STORE"})); done.push(["exportiert", list]); } }
+    if (done.length){ const msg=st.textContent; st.textContent=msg+" Wird als exportiert markiert …"; for (const [f,l] of done) await markExported(l.filter(b=>b.status!=="lesen"), f, true); st.textContent=msg; }
   } catch(e){ st.textContent = "Export fehlgeschlagen: " + (e?.message||"unbekannter Fehler"); }
   finally { btn.disabled=false; }
 }
 document.querySelectorAll("[data-ex]").forEach(b=>b.onclick=()=>doExport(b.dataset.ex,b));
+$("#exMarkAll").onclick=async()=>{ const b=$("#exMarkAll"); if (!b.classList.contains("armed")){ b.classList.add("armed"); b.textContent="Wirklich alle markieren?"; return; }
+  b.classList.remove("armed"); b.textContent="Alle als exportiert markieren"; b.disabled=true;
+  try { const l=numbered().filter(x=>x.status!=="lesen"); await markExported(l, "exportiert", true); await markExported(l.filter(imKassenbuch), "kbExportiert"); toast("Monat als exportiert markiert."); }
+  finally { b.disabled=false; } };
 
 async function updStore(){ try { const r=await assets.list(); const u=r.usage; if (u?.maxBytes){ const pct=u.bytes/u.maxBytes; $("#store").textContent=`Speicher: ${(u.bytes/1048576).toFixed(0)} von ${(u.maxBytes/1048576).toFixed(0)} MB` + (pct>0.8?" · fast voll":""); $("#store").style.color = pct>0.8 ? "var(--danger)" : ""; } } catch(e){} }
 
