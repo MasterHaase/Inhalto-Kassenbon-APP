@@ -1,0 +1,59 @@
+// Bon auslesen mit Claude: Prompt + bis zu 6 Bilder rein, JSON raus
+import type { Config, Context } from "@netlify/functions";
+import Anthropic from "@anthropic-ai/sdk";
+import { readSession, json, unauthorized, sameOrigin } from "../lib/auth.mts";
+
+const MAX_IMAGES = 6;
+const IMG_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
+
+function extractJson(text: string): unknown {
+  const t = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "");
+  try { return JSON.parse(t); } catch {}
+  const a = t.indexOf("{"), b = t.lastIndexOf("}");
+  if (a >= 0 && b > a) return JSON.parse(t.slice(a, b + 1));
+  throw new Error("Antwort enthielt kein JSON");
+}
+
+export default async (req: Request, context: Context) => {
+  if (!sameOrigin(req)) return json({ error: "Nicht erlaubt." }, 403);
+  if (!readSession(context)) return unauthorized();
+  if (req.method === "GET") return json({ images: { maxCount: MAX_IMAGES } });
+  if (req.method !== "POST") return json({ error: "Methode nicht erlaubt." }, 405);
+  const apiKey = Netlify.env.get("ANTHROPIC_API_KEY");
+  if (!apiKey) return json({ error: "Der Anthropic-API-Schlüssel ist noch nicht eingetragen." }, 503);
+
+  const form = await req.formData();
+  const prompt = String(form.get("prompt") || "").slice(0, 30_000);
+  const files = form.getAll("image").filter((f): f is File => f instanceof File).slice(0, MAX_IMAGES);
+  if (!prompt || !files.length) return json({ error: "Prompt oder Bilder fehlen." }, 400);
+
+  const content: Anthropic.Beta.BetaContentBlockParam[] = [];
+  for (const f of files) {
+    const type = IMG_TYPES.has(f.type) ? f.type : "image/jpeg";
+    content.push({ type: "image", source: { type: "base64", media_type: type as "image/jpeg", data: Buffer.from(await f.arrayBuffer()).toString("base64") } });
+  }
+  content.push({ type: "text", text: prompt + "\n\nAntworte ausschließlich mit dem JSON-Objekt, ohne weiteren Text." });
+
+  const client = new Anthropic({ apiKey, maxRetries: 1, timeout: 55_000 });
+  try {
+    const stream = client.beta.messages.stream({
+      model: Netlify.env.get("AI_MODEL") || "claude-opus-5-5",
+      max_tokens: 16000,
+      output_config: { effort: (Netlify.env.get("AI_EFFORT") as "low" | "medium" | "high") || "low" },
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      messages: [{ role: "user", content }],
+    } as any);
+    const msg = await stream.finalMessage();
+    if (msg.stop_reason === "refusal") return json({ error: "Das Bild konnte nicht ausgelesen werden." }, 422);
+    const text = msg.content.filter(b => b.type === "text").map(b => (b as any).text).join("");
+    return json(extractJson(text));
+  } catch (e) {
+    if (e instanceof Anthropic.AuthenticationError) return json({ error: "Der Anthropic-API-Schlüssel ist ungültig." }, 503);
+    if (e instanceof Anthropic.RateLimitError) return json({ error: "Gerade zu viele Anfragen. Bitte gleich nochmal versuchen." }, 429);
+    if (e instanceof Anthropic.APIError) return json({ error: `Auslesen fehlgeschlagen (${e.status}).` }, 502);
+    return json({ error: "Auslesen fehlgeschlagen." }, 502);
+  }
+};
+
+export const config: Config = { path: "/api/ai" };
