@@ -116,7 +116,7 @@
   };
 
   /* ---------- Herunterladen ---------- */
-  const MIME = { pdf: "application/pdf", zip: "application/zip", csv: "text/csv;charset=windows-1252", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", jpg: "image/jpeg" };
+  const MIME = { pdf: "application/pdf", zip: "application/zip", csv: "text/csv;charset=windows-1252", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", jpg: "image/jpeg", eml: "message/rfc822" };
   const downloadsApi = {
     async save({ filename, data }) {
       const ext = String(filename).split(".").pop().toLowerCase();
