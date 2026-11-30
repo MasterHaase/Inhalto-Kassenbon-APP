@@ -1151,8 +1151,8 @@ $("#dDelFoto").onclick=async()=>{ const b=cur; if (!b) return; const btn=$("#dDe
   const add=[...(b.zusatzFotos||[])], last=add.pop(); if (!last) return; const ids=(b.bildIds||[]).filter(x=>x!==last);
   try { await col.doc(b.id).update({bildIds:ids, zusatzFotos:add}); await delImg(last); b.bildIds=ids; b.zusatzFotos=add;
     const im=$("#dImgs"); im.replaceChildren(); for (const id of ids) addDlgImg(b,id); updFotoBtns(b); } catch(e){ toast("Entfernen fehlgeschlagen."); } };
-$("#dExpReset").onclick=async()=>{ if (!cur) return; const D={__delete__:true};
-  try { await col.doc(cur.id).update({exportiert:D, kbExportiert:D, exportNr:D, nachExportGeaendert:D}); $("#dExp").hidden=true; toast("Beleg gilt wieder als neu."); } catch(e){ toast("Ändern fehlgeschlagen."); } };
+$("#dExpReset").onclick=async()=>{ if (!cur) return; 
+  try { await col.doc(cur.id).update({exportiert:null, kbExportiert:null, exportNr:null, nachExportGeaendert:null}); $("#dExp").hidden=true; toast("Beleg gilt wieder als neu."); } catch(e){ toast("Ändern fehlgeschlagen."); } };
 const nextCheck = (exceptId) => monthItems().find(b=>b.id!==exceptId && needsCheck(b) && b.status!=="lesen");
 $("#checkBar").onclick=()=>{ const n=nextCheck(); if (n) openDlg(n.id); };
 
