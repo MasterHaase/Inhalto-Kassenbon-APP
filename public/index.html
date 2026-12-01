@@ -310,18 +310,19 @@ dialog::backdrop{background:rgba(10,20,16,.55)}
     <button class="btn primary big" type="button" data-ex="paket">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12m0 0-4-4m4 4 4-4"/><path d="M4 20h16"/></svg>
       Monat komplett exportieren</button>
-    <p class="hint">Eine ZIP-Datei mit der Kontierung für den Steuerberater (Konto und Betrag je Steuersatz, Summen je Konto) und jedem Beleg als eigene Datei zum Hochladen in DATEV Unternehmen online. Die Kassenbuch-Liste für die Hotelsoftware findest du unter „Einzelne Dateien“.</p>
+    <p class="hint">Eine ZIP-Datei mit zwei Ordnern. „1_Kasse“: Kassenbuch-Liste zum Abtippen, Kontierung für den Steuerberater (nur Bar, Verrechnungskonto Kasse) und die Bar-Belege. „2_Bank_Karte“: Liste der EC-, Kreditkarten- und Überweisungsbelege und jeder Beleg als eigene PDF für den DATEV-Posteingang.</p>
     <details class="more"><summary>Einzelne Dateien</summary>
     <div class="exgrid">
       <button class="btn" type="button" data-ex="kbpdf">Kassenbuch-Liste · PDF<small>Bar und Einlagen, Tag für Tag, zum Abtippen</small></button>
       <button class="btn" type="button" data-ex="kbxlsx">Kassenbuch-Liste · Excel<small>Gleiche Liste als Tabelle</small></button>
-      <button class="btn" type="button" data-ex="kontpdf">Kontierung · PDF<small>Für den Steuerberater: Konto je Beleg, Summen je Konto</small></button>
-      <button class="btn" type="button" data-ex="kontxlsx">Kontierung · Excel<small>Gleiche Übersicht als Tabelle</small></button>
+      <button class="btn" type="button" data-ex="kontpdf">Kontierung Kassenbuch · PDF<small>Für den Steuerberater: nur Bar, Konto je Beleg, Summen je Konto</small></button>
+      <button class="btn" type="button" data-ex="kontxlsx">Kontierung Kassenbuch · Excel<small>Gleiche Übersicht als Tabelle</small></button>
+      <button class="btn" type="button" data-ex="bankpdf">Liste Bank / Karte · PDF<small>EC, Kreditkarte, Überweisung: Belege für den DATEV-Posteingang</small></button>
       <button class="btn" type="button" data-ex="zip">Belege einzeln · ZIP<small>Alle, in Ordnern Kasse / Bank / Kreditkarte</small></button>
       <span id="zipZiele" style="display:contents"></span>
       <button class="btn" type="button" data-ex="bilderpdf">Bonbilder · PDF<small>Alle Bilder, ein Bon pro Seite</small></button>
       <button class="btn" type="button" data-ex="datev" id="exDatevBtn" hidden>DATEV-Buchungsstapel<small>Nur Kartenzahlungen (Bar kommt über die Hotelsoftware)</small></button>
-      <button class="btn" type="button" data-ex="positionen">Einzelartikel · Excel<small>Optional: jeder Artikel eine Zeile</small></button>
+      <button class="btn" type="button" data-ex="positionen">Einzelartikel · Excel<small>Nur Kassenbuch: jeder Artikel eine Zeile</small></button>
       <button class="btn" type="button" data-ex="kasse">Kassenbuch · CSV<small>Bar-Ausgaben als Tabelle mit Semikolon</small></button>
     </div></details>
     <p class="status" id="exStatus"></p>
@@ -348,7 +349,7 @@ dialog::backdrop{background:rgba(10,20,16,.55)}
           <div class="seg" id="fZahl">
             <button type="button" data-z="bar">Bar</button><button type="button" data-z="ec">EC-Karte</button>
             <button type="button" data-z="kreditkarte">Kreditkarte</button><button type="button" data-z="sonstig">Sonstige</button>
-            <button type="button" data-z="privatkarte" class="zfull">Private Karte, fürs Geschäft</button>
+            <button type="button" data-z="privatkarte" class="zfull">Private Karte, aus der Kasse erstattet</button>
           </div></div>
         <div class="fld" data-k="karte"><label for="fKarte">Karte, letzte 4 Ziffern</label><input id="fKarte" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="Ziffern eintragen oder ändern" autocomplete="off" autocorrect="off" spellcheck="false" name="kende" enterkeyhint="done"></div>
         <div class="fld full" data-k="bereich"><label>Bereich</label>
@@ -386,6 +387,7 @@ dialog::backdrop{background:rgba(10,20,16,.55)}
         <div class="fld"><label for="sBerater">Beraternummer</label><input id="sBerater" inputmode="numeric" maxlength="7"></div>
         <div class="fld"><label for="sMandant">Mandantennummer</label><input id="sMandant" inputmode="numeric" maxlength="5"></div>
         <div class="fld"><label for="sKasse">Konto Kasse (Bar)</label><input id="sKasse" inputmode="numeric" maxlength="8"></div>
+        <div class="fld"><label for="sVk">Verrechnungskonto Kassenbuch</label><input id="sVk" inputmode="numeric" maxlength="8" placeholder="363000"></div>
         <div class="fld"><label for="sBank">Konto Bank (EC)</label><input id="sBank" inputmode="numeric" maxlength="8"></div>
         <div class="fld"><label for="sKredit">Konto Kreditkarte</label><input id="sKredit" inputmode="numeric" maxlength="8"></div>
         <div class="fld"><label for="sPrivat">Konto Privatentnahme</label><input id="sPrivat" inputmode="numeric" maxlength="8"></div>
@@ -459,7 +461,7 @@ dialog::backdrop{background:rgba(10,20,16,.55)}
 (() => {
 "use strict";
 const $ = s => document.querySelector(s);
-const ZA = {bar:"Bar", ec:"EC-Karte", kreditkarte:"Kreditkarte", privatkarte:"Private Karte", sonstig:"Sonstige", unbekannt:"Unbekannt"};
+const ZA = {bar:"Bar", ec:"EC-Karte", kreditkarte:"Kreditkarte", privatkarte:"Private Karte, aus Kasse", sonstig:"Sonstige", unbekannt:"Unbekannt"};
 const MON = ["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
 const fmtE = n => (Number(n)||0).toLocaleString("de-DE",{style:"currency",currency:"EUR"});
 const fmtN = n => (n==null||n==="") ? "" : (Number(n)||0).toLocaleString("de-DE",{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:false});
@@ -470,6 +472,9 @@ const parseNum = v => { if (v==null) return null; if (typeof v==="number") retur
   let s = String(v).replace(/[€\s]/g,""); if (!s) return null;
   if (s.includes(",")) s = s.replace(/\./g,"").replace(",","."); const n = parseFloat(s); return isFinite(n)?Math.round(n*100)/100:null; };
 const isKarte = z => z==="ec" || z==="kreditkarte" || z==="privatkarte";
+const isBank = z => z==="ec" || z==="kreditkarte";
+// Kassenbewegung: bar bezahlt oder mit privater Karte bezahlt und aus der Kasse erstattet
+const ausKasse = b => b.zahlart==="bar" || b.zahlart==="privatkarte";
 const blobUrl = id => "/_blob/" + id;
 const toast = (msg) => { const t=$("#toast"); const host=document.querySelector("dialog[open]")||document.body; if (t.parentNode!==host) host.append(t); t.textContent=msg; t.hidden=false; clearTimeout(toast._t); toast._t=setTimeout(()=>t.hidden=true,3200); };
 const safeName = s => String(s||"").replace(/[ÄäÖöÜüß]/g,c=>({Ä:"Ae",ä:"ae",Ö:"Oe",ö:"oe",Ü:"Ue",ü:"ue",ß:"ss"})[c]).normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^\w\-]+/g,"_").replace(/_+/g,"_").replace(/^_|_$/g,"").slice(0,40);
@@ -1006,8 +1011,8 @@ function render(){
     if (rows.length){ const t=document.createElement("div"); t.className="krow tot"; const n=document.createElement("span"); n.textContent="Summe"; const v=document.createElement("span"); v.className="kv"; v.textContent=fmtE(sum(all)); t.append(n,v); kl.append(t); }
   } else {
     $("#lBar").textContent="Bar"; $("#lEc").textContent="EC / Karte";
-    $("#sBar").textContent = fmtE(sum(all.filter(b=>b.zahlart==="bar")));
-    $("#sEc").textContent = fmtE(sum(all.filter(b=>isKarte(b.zahlart))));
+    $("#sBar").textContent = fmtE(sum(all.filter(ausKasse)));
+    $("#sEc").textContent = fmtE(sum(all.filter(b=>isBank(b.zahlart))));
   }
   $("#sCnt").textContent = all.length; $("#sChk").textContent = all.filter(needsCheck).length;
   const nNeu = priv ? 0 : neuIn(curM), chN=$("#chipNeu"); chN.hidden = !nNeu; chN.textContent = nNeu ? `Neu (${nNeu})` : "Neu";
@@ -1019,7 +1024,7 @@ function render(){
   $("#exTitle").textContent = "Export " + mLabel(curM); renderZiele(); showMailBox(); $("#exDatevBtn").hidden = datevCfg.stapel!=="karte";
   const nChk = all.filter(b=>needsCheck(b) && b.status!=="lesen").length, cb=$("#checkBar");
   cb.hidden = !nChk; cb.textContent = nChk===1 ? "1 Beleg ist zu prüfen" : `${nChk} Belege sind zu prüfen`;
-  const items = all.filter(b => filt==="alle" || (filt==="bar"&&b.zahlart==="bar") || (filt==="karte"&&isKarte(b.zahlart)) || (filt==="sonstig"&&!isKarte(b.zahlart)&&b.zahlart!=="bar") || (filt==="pruefen"&&needsCheck(b)) || (filt==="neu"&&isNeu(b))).slice().reverse();
+  const items = all.filter(b => filt==="alle" || (filt==="bar"&&ausKasse(b)) || (filt==="karte"&&isBank(b.zahlart)) || (filt==="sonstig"&&!isBank(b.zahlart)&&!ausKasse(b)) || (filt==="pruefen"&&needsCheck(b)) || (filt==="neu"&&isNeu(b))).slice().reverse();
   const list=$("#list"); list.replaceChildren();
   if (!items.length){ const e=document.createElement("div"); e.className="empty";
     e.textContent = all.length ? "Keine Belege für diesen Filter." : priv ? `Keine privaten Belege in ${mLabel(curM)}. Belege mit einer privaten Karte landen automatisch hier.` : `Noch keine Belege für ${mLabel(curM)}. Tippen Sie oben auf „Foto aufnehmen“ oder wählen Sie Bilder und PDFs aus.`; list.append(e); return; }
@@ -1037,7 +1042,7 @@ function render(){
     if (cardUnknown(b)) s.append(pill(b.karteEnd ? "Karte unbekannt" : "Karte zuordnen","warn"));
     if (einlBon(b)) s.append(pill("Einlage "+fmtE(b._einlageSum),"pe"));
     if (b._entnahme) s.append(pill(b.zahlart==="bar" ? "Privat aus Kasse" : "Privat · Geschäftskarte","pe"));
-    if (b.zahlart==="privatkarte" && b.bereich!=="privat") s.append(pill("Privateinlage","pe"));
+    if (b.zahlart==="privatkarte" && b.bereich!=="privat") s.append(pill("aus Kasse erstattet","bar"));
     if (b.tse) s.append(pill("QR ✓","dig"));
     if (b.handschrift) s.append(pill("✍ "+b.handschrift.slice(0,24),"hs"));
     if (b.quelle==="digital") s.append(pill("digital","dig"));
@@ -1085,7 +1090,7 @@ let curB="geschaeft", bereichTouched=false;
 function bHint(t){ const h=$("#fGkHint"); if (!h) return; h.textContent=t||""; h.hidden=!t; }
 function gkLabel(){ const g=document.querySelector('#fBereich [data-b="gk"]'); if (g){ g.textContent = curZ==="bar" ? "Privat aus Kasse" : "Privat, mit Geschäftskarte"; g.disabled = curZ==="privatkarte"; } }
 function setB(v){ curB=v; gkLabel(); const eb=$("#fEinlBox"); if (eb){ eb.hidden = v!=="privat"; } document.querySelectorAll("#fBereich button").forEach(x=>x.setAttribute("aria-pressed", String(x.dataset.b===v)));
-  bHint(curZ==="privatkarte" && v!=="privat" ? "Mit privater Karte fürs Geschäft bezahlt: geht als Ausgabe an die Buchhaltung, Gegenkonto Privateinlage ("+kto(datevCfg.einlage)+"). Nicht ins Kassenbuch." : v==="gk" ? (curZ==="bar" ? "Privat aus Kasse: aus der Geschäftskasse bezahlt, kommt als Privatentnahme in die Kassenbuch-Liste, nicht als Ausgabe." : "Privat, aber mit Geschäftskarte bezahlt: geht als Privatentnahme an die Buchhaltung, nicht als Ausgabe.") : v==="privat" ? "Privat mit eigenem Geld bezahlt: kommt nicht als Ausgabe in den Export. Lebensmittel und Getränke gehen als Einlage in die Firma (unten abschaltbar)." : ""); }
+  bHint(curZ==="privatkarte" && v!=="privat" ? "Mit privater Karte fürs Geschäft bezahlt und das Geld aus der Kasse genommen: steht als Bar-Ausgabe im Kassenbuch und in der Kontierung für den Steuerberater." : v==="gk" ? (curZ==="bar" ? "Privat aus Kasse: aus der Geschäftskasse bezahlt, kommt als Privatentnahme in die Kassenbuch-Liste, nicht als Ausgabe." : "Privat, aber mit Geschäftskarte bezahlt: geht als Privatentnahme an die Buchhaltung, nicht als Ausgabe.") : v==="privat" ? "Privat mit eigenem Geld bezahlt: kommt nicht als Ausgabe in den Export. Lebensmittel und Getränke gehen als Einlage in die Firma (unten abschaltbar)." : ""); }
 document.querySelectorAll("#fBereich button").forEach(x=>x.onclick=()=>{  setB(x.dataset.b); bereichTouched=true; });
 function updNeuKarte(){ const v=$("#fKarte").value.replace(/\D/g,""); const known = karten.find(c=>c.endziffern===v); const box=$("#fNeuKarteBox");
   box.hidden = !(v.length===4 && !known && curZ!=="bar"); $("#fNeuKarteLbl").textContent = `Karte …${v} merken als`;
@@ -1200,7 +1205,7 @@ const KONTEN = {
   SKR04: {kasse:"1600", bank:"1800", kredit:"1460", privat:"2100", einlage:"2180", we7:"530020", we19:"540020", kat:{"Lebensmittel":"530020","Getränke":"540030","Reinigungsmittel":"685013","Deko und Blumen":"685045","Gästeaufwendungen":"685028","Porto":"680000","Bürobedarf":"681500","Benzin und Diesel":"653000","Fahrzeugkosten sonstige":"657000","Instandhaltung":"633500","Leuchtmittel":"633515","Werkzeug und Material":"684500","Bewirtung":"664000","Reisekosten und Parken":"667000","Telefon und Internet":"680500","Fachliteratur":"682000","Geschenke":"661000","Sonstige Betriebskosten":"685055"}}
 };
 const BU = {19:"9", 7:"8"};   // DATEV-Steuerschlüssel Vorsteuer 19 % / 7 %
-function defaultCfg(skr="SKR03"){ const k=KONTEN[skr]; return {skr, berater:"", mandant:"", wjMonat:"01", kontenlaenge:"4", kasse:k.kasse, bank:k.bank, kredit:k.kredit, privat:k.privat, einlage:k.einlage, we7:k.we7, we19:k.we19, weAktiv:false, split:"kategorie", stapel:"aus", kat:{...k.kat}}; }
+function defaultCfg(skr="SKR03"){ const k=KONTEN[skr]; return {skr, berater:"", mandant:"", wjMonat:"01", kontenlaenge:"4", kasse:k.kasse, bank:k.bank, kredit:k.kredit, privat:k.privat, einlage:k.einlage, we7:k.we7, we19:k.we19, weAktiv:false, split:"kategorie", stapel:"aus", vkKasse:"363000", kat:{...k.kat}}; }
 let datevCfg = defaultCfg(), ecol = null;
 function cfgFrom(d){ const c={...defaultCfg(d?.skr==="SKR04"?"SKR04":"SKR03"), ...(d||{})}; c.kat={...KONTEN[c.skr].kat, ...(d?.kat||{})}; return c; }
 
@@ -1222,7 +1227,7 @@ const WARE = ["Lebensmittel"];   // Konto je Steuersatz (7 % / 19 %)
 const EINL_KAT = ["Lebensmittel","Getränke"];   // auf Privatbons trotzdem betrieblich (Einlage)
 function kto(v){ const L=Math.min(8,Math.max(4,Number(datevCfg.kontenlaenge)||4)); v=String(v||"").replace(/\D/g,""); return v && v.length<L ? v.padEnd(L,"0") : v; }
 function aufwandKonto(kat, satz){ if (datevCfg.weAktiv && WARE.includes(kat)){ if (Number(satz)===7 && datevCfg.we7) return datevCfg.we7; if (Number(satz)===19 && datevCfg.we19) return datevCfg.we19; } return datevCfg.kat[kat] || datevCfg.kat["Sonstige Betriebskosten"]; }
-function gegenKonto(b){ if (b.zahlart==="bar") return datevCfg.kasse; if (b.zahlart==="privatkarte") return datevCfg.einlage; if (b._karte?.konto) return b._karte.konto; return b.zahlart==="kreditkarte" ? datevCfg.kredit : datevCfg.bank; }
+function gegenKonto(b){ if (ausKasse(b)) return datevCfg.vkKasse||datevCfg.kasse; if (b._karte?.konto) return b._karte.konto; return b.zahlart==="kreditkarte" ? datevCfg.kredit : datevCfg.bank; }
 const dNum = n => (Math.abs(n)||0).toFixed(2).replace(".",",");
 const q1252 = v => '"'+String(v??"").replace(/"/g,'""')+'"';
 function datevRows(list){
@@ -1277,7 +1282,7 @@ function positionenXlsx(list){
 const sdlg = $("#sdlg");
 function fillCfgForm(){
   const c=datevCfg; $("#sSkr").value=c.skr; $("#sBerater").value=c.berater||""; $("#sMandant").value=c.mandant||""; $("#sWj").value=c.wjMonat||"01";
-  $("#sKasse").value=c.kasse; $("#sBank").value=c.bank; $("#sKredit").value=c.kredit; $("#sPrivat").value=c.privat||KONTEN[c.skr].privat; $("#sEinlage").value=c.einlage||KONTEN[c.skr].einlage; $("#sStapel").value=c.stapel==="karte"?"karte":"aus"; $("#sLen").value=String(c.kontenlaenge||"4"); $("#sSplit").value=c.split||"kategorie"; $("#sWe").checked=!!c.weAktiv; $("#sWe7").value=c.we7||""; $("#sWe19").value=c.we19||"";
+  $("#sKasse").value=c.kasse; $("#sVk").value=c.vkKasse||""; $("#sBank").value=c.bank; $("#sKredit").value=c.kredit; $("#sPrivat").value=c.privat||KONTEN[c.skr].privat; $("#sEinlage").value=c.einlage||KONTEN[c.skr].einlage; $("#sStapel").value=c.stapel==="karte"?"karte":"aus"; $("#sLen").value=String(c.kontenlaenge||"4"); $("#sSplit").value=c.split||"kategorie"; $("#sWe").checked=!!c.weAktiv; $("#sWe7").value=c.we7||""; $("#sWe19").value=c.we19||"";
   $("#sMVon").value=c.mailVon||"buchhaltung@hotel-am-chiemsee.de"; $("#sMAn").value=c.mailAn||""; $("#sMCc").value=c.mailCc||""; $("#sMBetr").value=c.mailBetreff||MAIL_BETREFF; $("#sMText").value=c.mailText||MAIL_TEXT;
   const t=$("#sKat"); t.replaceChildren();
   for (const k of KAT){ const f=document.createElement("div"); f.className="fld"; const l=document.createElement("label"); l.textContent=k; const i=document.createElement("input"); i.inputMode="numeric"; i.maxLength=8; i.dataset.kat=k; i.value=c.kat[k]||""; l.htmlFor=i.id="sk_"+KAT.indexOf(k); f.append(l,i); t.append(f); }
@@ -1289,7 +1294,7 @@ $("#sSkr").onchange=e=>{ const d=defaultCfg(e.target.value); datevCfg={...datevC
 $("#sSave").onclick=async()=>{
   const kat={}; document.querySelectorAll("#sKat input").forEach(i=>{ kat[i.dataset.kat]=i.value.replace(/\D/g,""); });
   const c={ skr:$("#sSkr").value, berater:$("#sBerater").value.replace(/\D/g,"").slice(0,7), mandant:$("#sMandant").value.replace(/\D/g,"").slice(0,5), wjMonat:$("#sWj").value,
-    kontenlaenge:$("#sLen").value||"4", split:$("#sSplit").value, weAktiv:$("#sWe").checked, we7:$("#sWe7").value.replace(/\D/g,""), we19:$("#sWe19").value.replace(/\D/g,""), mailVon:$("#sMVon").value.trim().slice(0,120), mailAn:$("#sMAn").value.trim().slice(0,300), mailCc:$("#sMCc").value.trim().slice(0,300), mailBetreff:$("#sMBetr").value.trim().slice(0,150), mailText:$("#sMText").value.slice(0,3000), kasse:$("#sKasse").value.replace(/\D/g,""), bank:$("#sBank").value.replace(/\D/g,""), kredit:$("#sKredit").value.replace(/\D/g,""), privat:$("#sPrivat").value.replace(/\D/g,""), einlage:$("#sEinlage").value.replace(/\D/g,""), stapel:$("#sStapel").value, kat };
+    kontenlaenge:$("#sLen").value||"4", split:$("#sSplit").value, weAktiv:$("#sWe").checked, we7:$("#sWe7").value.replace(/\D/g,""), we19:$("#sWe19").value.replace(/\D/g,""), mailVon:$("#sMVon").value.trim().slice(0,120), mailAn:$("#sMAn").value.trim().slice(0,300), mailCc:$("#sMCc").value.trim().slice(0,300), mailBetreff:$("#sMBetr").value.trim().slice(0,150), mailText:$("#sMText").value.slice(0,3000), kasse:$("#sKasse").value.replace(/\D/g,""), vkKasse:$("#sVk").value.replace(/\D/g,""), bank:$("#sBank").value.replace(/\D/g,""), kredit:$("#sKredit").value.replace(/\D/g,""), privat:$("#sPrivat").value.replace(/\D/g,""), einlage:$("#sEinlage").value.replace(/\D/g,""), stapel:$("#sStapel").value, kat };
   try { if (ecol) await ecol.doc("datev").set(c); datevCfg=cfgFrom(c); sdlg.close(); showMailBox(); toast("Einstellungen gespeichert."); }
   catch(e){ const m=$("#sMsg"); m.textContent="Speichern fehlgeschlagen. Bitte erneut versuchen."; m.hidden=false; }
 };
@@ -1353,7 +1358,7 @@ function buildXlsx(list){
   if (!window.XLSX) throw new Error("Excel-Modul nicht geladen");
   const wb=XLSX.utils.book_new();
   const num = rows => rows.map((r,i)=> i===0 ? r : r.map(c=> (typeof c==="string" && /^-?\d+,\d{2}$/.test(c)) ? parseNum(c) : c));
-  const bar=list.filter(b=>b.zahlart==="bar" && b.bereich!=="privat"), kar=list.filter(b=>isKarte(b.zahlart) && b.bereich!=="privat");
+  const bar=list.filter(b=>ausKasse(b) && b.bereich!=="privat"), kar=list.filter(b=>isBank(b.zahlart) && b.bereich!=="privat");
   const kr=num(kasseRows(bar)); kr.push([]); kr.push(["","","Summe Ausgaben bar","", sumOf(bar)]);
   const er=num(karteRows(kar)); er.push([]); er.push(["","","","","Summe", sumOf(kar)]);
   const ar=num(karteRows(list)); ar.push([]); ar.push(["","","","","Summe", sumOf(list)]);
@@ -1396,10 +1401,10 @@ async function imgsToPdf(ids, small){
     doc.addImage(c.toDataURL("image/jpeg",small?0.6:0.85),"JPEG",(pw-w*sc)/2,m,w*sc,h*sc); }
   if (!doc) throw new Error("keine Bilder"); return doc.output("arraybuffer");
 }
-async function addImages(z, list, st, small){
+async function addImages(z, list, st, small, asPdf){
   let k=0;
   await pmap(list, 6, async b=>{ const kr=kontRows(b).slice().sort((a,c)=>Math.abs(c.brutto)-Math.abs(a.brutto)); const ktos=[...new Set(kr.map(r=>r.konto))].slice(0,3).join("+");
-    const base=`${b.datum||"ohne-Datum"}_${safeName(b.haendler)||"Beleg"}_${fmtN(b.bereich==="privat"?b._einlageSum:b.betrag).replace(",","-")||"0"}EUR_${zielOf(b).replace(/ /g,"-")}${ktos?"_Kto"+ktos:""}${b._entnahme?(b.zahlart==="bar"?"_Privat-aus-Kasse":"_Privatentnahme"):b.bereich==="privat"?"_Einlage":b.zahlart==="privatkarte"?"_Privateinlage-private-Karte":""}_${b.nr}`;
+    const base=`${b.datum||"ohne-Datum"}_${safeName(b.haendler)||"Beleg"}_${fmtN(b.bereich==="privat"?b._einlageSum:b.betrag).replace(",","-")||"0"}EUR_${zielOf(b).replace(/ /g,"-")}${ktos?"_Kto"+ktos:""}${b._entnahme?(b.zahlart==="bar"?"_Privat-aus-Kasse":"_Privatentnahme"):b.bereich==="privat"?"_Einlage":b.zahlart==="privatkarte"?"_private-Karte-aus-Kasse":""}_${b.nr}`;
     const ids=b.bildIds||[]; st.textContent=`Belegbilder: ${++k} von ${list.length} …`;
     const extra=(b.zusatzFotos||[]).filter(x=>ids.includes(x));
     if (extra.length || (!b.originalId && ids.length>1)){ // mehrere Fotos: eine PDF-Datei je Beleg
@@ -1408,7 +1413,10 @@ async function addImages(z, list, st, small){
     if (small){ // E-Mail-Fassung: kleine Graustufen-Bilder, kleine PDFs unverändert
       if (b.originalId && b.originalExt==="pdf"){ try { const bl=await getBlob(b.originalId); if (bl.size<=400*1024 || !ids.length){ z.file(base+".pdf", await bl.arrayBuffer()); return; } } catch(e){} }
       const pages = b.originalId && b.originalExt && b.originalExt!=="pdf" ? [b.originalId, ...ids.slice(1)] : ids;
-      try { if (pages.length===1) z.file(base+".jpg", await smallJpeg(pages[0])); else if (pages.length) z.file(base+".pdf", await imgsToPdf(pages, true)); return; } catch(e){} }
+      try { if (pages.length===1 && !asPdf) z.file(base+".jpg", await smallJpeg(pages[0])); else if (pages.length) z.file(base+".pdf", await imgsToPdf(pages, true)); return; } catch(e){} }
+    if (asPdf && !(b.originalId && b.originalExt==="pdf")){ // Posteingang: jeder Beleg eine PDF
+      const pages = b.originalId && b.originalExt ? [b.originalId, ...ids.slice(1)] : ids;
+      if (pages.length) try { z.file(base+".pdf", await imgsToPdf(pages, small)); return; } catch(e){} }
     if (b.originalId){ try { z.file(base+"."+(b.originalExt||"pdf"), await (await getBlob(b.originalId)).arrayBuffer()); return; } catch(e){} }
     for (let i=0;i<ids.length;i++){ try { z.file(base+(ids.length>1?`_S${i+1}`:"")+".jpg", await (await getBlob(ids[i])).arrayBuffer()); } catch(e){} } });
 }
@@ -1416,13 +1424,12 @@ async function addImages(z, list, st, small){
 const r2e = n => Math.round(n*100)/100;
 const ustOf = (br, satz) => satz ? r2e(br - br/(1+satz/100)) : 0;
 function zahlweg(b){
-  if (b.zahlart==="bar" || b.bereich==="privat") return {art:"Kasse", konto:kto(datevCfg.kasse), ord:0};
+  if (ausKasse(b) || b.bereich==="privat") return {art:"Kasse", konto:kto(datevCfg.vkKasse||datevCfg.kasse), ord:0};
   if (b.zahlart==="kreditkarte") return {art:"Kreditkarte", konto:kto(gegenKonto(b)), ord:2};
   if (b.zahlart==="ec") return {art:"Bank", konto:kto(gegenKonto(b)), ord:1};
-  if (b.zahlart==="privatkarte") return {art:"Privateinlage", konto:kto(datevCfg.einlage), ord:3};
   return {art:"Sonstige Zahlung", konto:"", ord:4};
 }
-const zwLabel = z => z.konto ? `${z.art}${kName(z.konto)?" "+kName(z.konto):""} ${z.konto}` : z.art;
+const zwLabel = z => z.art==="Kasse" ? `Kasse (Verrechnungskonto ${z.konto})` : z.konto ? `${z.art}${kName(z.konto)?" "+kName(z.konto):""} ${z.konto}` : z.art;
 function kName(konto){ const m=datevCfg.kontoNamen||{}; if (m[konto]) return m[konto]; for (const [k,v] of Object.entries(m)) if (kto(k)===konto) return v; return ""; }
 // Ziel in DATEV Unternehmen online: Kasse, Bank (je Konto), Kreditkarte
 function zielOf(b){ const z=zahlweg(b); if (z.art==="Kasse") return "Kasse"; if (z.art==="Sonstige Zahlung") return "Sonstige"; if (z.art==="Privateinlage") return "Privateinlage"; return safeName(`${z.art} ${kName(z.konto)||z.konto}`).replace(/_/g," "); }
@@ -1432,10 +1439,11 @@ function kontRows(b){
   if (b._entnahme) return [{konto:kto(datevCfg.privat), kat:"Privatentnahme", satz:null, brutto:b.betrag, art: b.zahlart==="bar" ? "Privat aus Kasse" : "Privatentnahme", gegen:zahlweg(b).konto}];
   if (b.betrag==null) return [];
   const g=new Map();
-  for (const r of splitRows(b)){ if (r.brutto==null) continue; const konto=kto(aufwandKonto(r.kat, r.satz)); const k=konto+"|"+(r.satz??""); const e=g.get(k)||{konto, kat:r.kat, satz:r.satz, brutto:0, art: b.zahlart==="privatkarte" ? "Privateinlage (private Karte)" : "Ausgabe", gegen:zahlweg(b).konto}; e.brutto=r2e(e.brutto+r.brutto); g.set(k,e); }
+  for (const r of splitRows(b)){ if (r.brutto==null) continue; const konto=kto(aufwandKonto(r.kat, r.satz)); const k=konto+"|"+(r.satz??""); const e=g.get(k)||{konto, kat:r.kat, satz:r.satz, brutto:0, art:"Ausgabe", gegen:zahlweg(b).konto}; e.brutto=r2e(e.brutto+r.brutto); g.set(k,e); }
   return [...g.values()];
 }
-const imKassenbuch = b => (b.zahlart==="bar" && b.bereich!=="privat") || einlBon(b);
+const imKassenbuch = b => (ausKasse(b) && b.bereich!=="privat") || einlBon(b);
+const bankList = list => list.filter(b=>!imKassenbuch(b) && b.bereich!=="privat");
 const kbList = list => list.filter(imKassenbuch);
 const satzTxt = s => s==null || s==="" ? "" : String(s).replace(".",",")+" %";
 function kbRows(list){ // Tabelle für Kassenbuch: Zeilen und Tagessummen
@@ -1464,7 +1472,7 @@ function kbPdf(list){
   const {jsPDF}=window.jspdf; const doc=new jsPDF({unit:"mm",format:"a4"}); const {rows, tot}=kbRows(list);
   const y=pdfHead(doc, "Kassenbuch-Liste "+mLabel(curM), [`Zum Eintragen in die Hotelsoftware. Ausgaben bar: ${fmtE(tot.aus)} · Privat aus Kasse: ${fmtE(tot.ent)} · Einlagen aus Privatbons: ${fmtE(tot.ein)}`, "Einlage (Privatbon) = Lebensmittel/Getränke privat bezahlt, Gegenkonto Privateinlage."]);
   const body=[]; for (const x of rows){ if (x.sum){ body.push([{content:"Summe "+fmtD(x.datum), colSpan:6, styles:{fontStyle:"bold", fillColor:[232,240,237]}}, {content:fmtE(x.brutto), styles:{fontStyle:"bold", halign:"right", fillColor:[232,240,237]}}, {content:"", styles:{fillColor:[232,240,237]}}]); continue; }
-    body.push([fmtD(x.b.datum), x.b.nr, x.b.haendler||"", x.r.art==="Ausgabe" ? x.r.kat : x.r.art+(x.r.kat&&x.r.kat!=="Privatentnahme"?": "+x.r.kat:""), x.r.konto, satzTxt(x.r.satz), fmtE(x.r.brutto), x.r.satz ? fmtE(ustOf(x.r.brutto,x.r.satz)) : ""]); }
+    body.push([fmtD(x.b.datum), x.b.nr, x.b.haendler||"", (x.r.art==="Ausgabe" ? x.r.kat : x.r.art+(x.r.kat&&x.r.kat!=="Privatentnahme"?": "+x.r.kat:""))+(x.b.zahlart==="privatkarte"?" (private Karte, aus Kasse erstattet)":""), x.r.konto, satzTxt(x.r.satz), fmtE(x.r.brutto), x.r.satz ? fmtE(ustOf(x.r.brutto,x.r.satz)) : ""]); }
   doc.autoTable({startY:y, head:[["Datum","Nr.","Händler","Kategorie / Art","Konto","USt","Brutto","darin USt"]], body, styles:{fontSize:8.5, cellPadding:1.5}, headStyles:{fillColor:[15,107,90]}, columnStyles:{6:{halign:"right"},7:{halign:"right"}}});
   if (!rows.length){ doc.text("Keine Barbelege oder Einlagen in diesem Monat.", 14, y+8); }
   pdfFoot(doc); return doc.output("arraybuffer");
@@ -1490,8 +1498,8 @@ function kontXlsx(list){
 function kontPdf(list){
   if (!window.jspdf) throw new Error("PDF-Modul nicht geladen");
   const {jsPDF}=window.jspdf; const doc=new jsPDF({unit:"mm",format:"a4"}); const {bel, sums}=kontData(list);
-  let y=pdfHead(doc, "Kontierung "+mLabel(curM), [`Berater ${datevCfg.berater||"-"} · Mandant ${datevCfg.mandant||"-"} · ${datevCfg.skr}`, "Bar und Einlagen sind schon über das Kassenbuch (Hotelsoftware) gebucht und nur zur Information aufgeführt."]);
-  const groups=new Map(); for (const x of bel){ const g=(x.kb?"Schon im Kassenbuch: ":"")+zwLabel(x.z) + (x.r.art==="Einlage (Privatbon)" ? " (Einlagen aus Privatbons)" : ""); if (!groups.has(g)) groups.set(g,[]); groups.get(g).push(x); }
+  let y=pdfHead(doc, "Kontierung Kassenbuch "+mLabel(curM), [`Berater ${datevCfg.berater||"-"} · Mandant ${datevCfg.mandant||"-"} · ${datevCfg.skr} · nur Bar-Bewegungen`, `Das Kassenbuch (Hotelsoftware) bucht gegen das Verrechnungskonto ${kto(datevCfg.vkKasse||datevCfg.kasse)}.`, "Diese Liste teilt das Verrechnungskonto auf die Sachkonten je Steuersatz auf.", "Mit privater Karte bezahlte und aus der Kasse erstattete Belege sind als Bar-Ausgabe enthalten."]);
+  const groups=new Map(); for (const x of bel){ const g=zwLabel(x.z) + (x.r.art==="Einlage (Privatbon)" ? " (Einlagen aus Privatbons)" : ""); if (!groups.has(g)) groups.set(g,[]); groups.get(g).push(x); }
   for (const [g, xs] of groups){
     if (y>260){ doc.addPage(); y=16; }
     doc.setFont("helvetica","bold"); doc.setFontSize(11); doc.text(`${g} · ${fmtE(xs.reduce((s,x)=>s+x.r.brutto,0))}`, 14, y+2); doc.setFont("helvetica","normal");
@@ -1506,7 +1514,17 @@ function kontPdf(list){
     styles:{fontSize:8.5, cellPadding:1.5}, headStyles:{fillColor:[15,107,90]}, columnStyles:{4:{halign:"right"},5:{halign:"right"}}});
   pdfFoot(doc); return doc.output("arraybuffer");
 }
-const stapelList = list => list.filter(b=>isKarte(b.zahlart) && b.bereich!=="privat");
+function bankPdf(list){
+  if (!window.jspdf) throw new Error("PDF-Modul nicht geladen");
+  const {jsPDF}=window.jspdf; const doc=new jsPDF({unit:"mm",format:"a4"});
+  const l=list.slice().sort((a,c)=>(zahlweg(a).ord-zahlweg(c).ord) || (a.datum||"").localeCompare(c.datum||"") || a.nr.localeCompare(c.nr));
+  let y=pdfHead(doc, "Bank- und Kartenbelege "+mLabel(curM), [`Nicht im Kassenbuch. Jeder Beleg liegt als eigene PDF bei, zum Hochladen in den DATEV-Posteingang.`, `Summe: ${fmtE(l.reduce((s,b)=>s+(b.betrag||0),0))} · ${l.length} Beleg${l.length===1?"":"e"}`]);
+  doc.autoTable({startY:y, head:[["Nr.","Datum","Händler","Zahlweg","Karte","Kategorie / Konto","Brutto"]],
+    body:l.map(b=>{ const kr=kontRows(b); return [b.nr, fmtD(b.datum), b.haendler||"", zwLabel(zahlweg(b)), b.karteEnd?"…"+b.karteEnd:"", b._entnahme ? "Privatentnahme "+kto(datevCfg.privat) : [...new Set(kr.map(r=>r.kat+" "+r.konto))].join(", "), fmtE(b.betrag||0)]; }),
+    styles:{fontSize:8.3, cellPadding:1.4}, headStyles:{fillColor:[15,107,90]}, columnStyles:{6:{halign:"right"}}});
+  pdfFoot(doc); return doc.output("arraybuffer");
+}
+const stapelList = list => list.filter(b=>isBank(b.zahlart) && b.bereich!=="privat");
 
 function renderZiele(){ const el=$("#zipZiele"); if (!el) return; el.replaceChildren();
   let ls=[]; try { ls=numbered(); } catch(e){}
@@ -1514,7 +1532,7 @@ function renderZiele(){ const el=$("#zipZiele"); if (!el) return; el.replaceChil
   for (const [k,n] of [...m.entries()].sort()){ const bt=document.createElement("button"); bt.type="button"; bt.className="btn"; bt.textContent=`Belege ${k} · ZIP`; const sm=document.createElement("small"); sm.textContent=`${n} Beleg${n===1?"":"e"} zum Hochladen in DATEV (${k})`; bt.append(sm); bt.onclick=()=>doExport("zip:"+k, bt); el.append(bt); } }
 /* ---------- E-Mail-Entwurf mit Anhang (.eml, öffnet in Outlook als Entwurf) ---------- */
 const MAIL_BETREFF = "Belege {monat}";
-const MAIL_TEXT = "Guten Tag,\n\nanbei die Belege für {monat} als ZIP-Datei (Kontierung und Einzelbelege).\n\nMit freundlichen Grüßen";
+const MAIL_TEXT = "Guten Tag,\n\nanbei die Belege für {monat} als ZIP-Datei: Kassenbuch mit Kontierung (Verrechnungskonto Kasse) und die Liste der Bank- und Kartenbelege.\n\nMit freundlichen Grüßen";
 let lastPaket=null;
 function showMailBox(){ const bx=$("#exMailBox"); if (!lastPaket || lastPaket.monat!==curM){ bx.hidden=true; return; } bx.hidden=false;
   $("#exMailTxt").textContent = (datevCfg.mailAn ? `An ${datevCfg.mailAn}. ` : "Empfänger fehlt noch: bitte in den DATEV-Einstellungen unten eintragen. ") + "Für die E-Mail werden die Bilder verkleinert, und wenn es trotzdem über 25 MB sind, wird auf mehrere E-Mails aufgeteilt. Die ZIP zum Hochladen in DATEV bleibt in voller Qualität."; }
@@ -1532,6 +1550,20 @@ function buildEml(p){
     "--"+B, `Content-Type: application/zip; name="${p.name}"`, `Content-Disposition: attachment; filename="${p.name}"`, "Content-Transfer-Encoding: base64", "", wrap76(b64(p.data)), "--"+B+"--", "");
   return new TextEncoder().encode(h.join("\r\n"));
 }
+// Monatspaket: 1_Kasse (für Steuerberater) und 2_Bank_Karte (für den DATEV-Posteingang)
+async function buildPaketTeile(root, list, tag, st, small, ohneBilder){
+  const kb=kbList(list), bl=bankList(list);
+  if (kb.length){ const k=root.folder("1_Kasse");
+    k.file(`Kassenbuch-Liste_${tag}.pdf`, kbPdf(kb));
+    k.file(`Kontierung_Kassenbuch_${tag}.pdf`, kontPdf(kb)); k.file(`Kontierung_Kassenbuch_${tag}.xlsx`, kontXlsx(kb));
+    k.file(`Einzelartikel_Kassenbuch_${tag}.xlsx`, positionenXlsx(kb));
+    if (!ohneBilder) await addImages(k.folder("Belege_Kasse"), kb, st, small); }
+  if (bl.length){ const b=root.folder("2_Bank_Karte");
+    b.file(`Liste_Bank_Karte_${tag}.pdf`, bankPdf(bl));
+    if (datevCfg.stapel==="karte"){ const sl=stapelList(bl); if (sl.length) b.file(`DATEV_Buchungsstapel_nur_Karten_${tag}.csv`, datevCsv(sl)); }
+    if (!ohneBilder){ const bz=b.folder("Belege_fuer_DATEV_Posteingang"); const zg=new Map(); for (const x of bl){ const k=zielOf(x); if (!zg.has(k)) zg.set(k,[]); zg.get(k).push(x); }
+      for (const [k,l] of zg) await addImages(bz.folder(k), l, st, small, true); } }
+}
 async function doExport(kind, btn){
   const alle=numbered(); const st=$("#exStatus");
   const nurNeu = !$("#exNewBox").hidden && $("#exNurNeu").checked;
@@ -1541,36 +1573,34 @@ async function doExport(kind, btn){
   if (!alle.length){ st.textContent="Für "+mLabel(curM)+" gibt es noch keine Belege."; return; }
   if (!list.length){ st.textContent="Keine neuen Belege für diesen Export."; return; }
   const done=[]; // was an die Buchhaltung ging, wird als exportiert markiert
-  const bar=list.filter(b=>b.zahlart==="bar" && b.bereich!=="privat"), kar=list.filter(b=>isKarte(b.zahlart) && b.bereich!=="privat");
+  const bar=list.filter(b=>ausKasse(b) && b.bereich!=="privat");
   btn.disabled=true;
   try {
     const kb=kbList(list);
     if (kind==="paket"){
       if (!window.JSZip) throw new Error("ZIP-Modul nicht geladen");
       const z=new JSZip(), root=z.folder(`Belege_${tag}`);
-      st.textContent="Kontierung wird erstellt …";
-      root.file(`1_Kontierung_Steuerberater_${tag}.pdf`, kontPdf(list)); root.file(`1_Kontierung_Steuerberater_${tag}.xlsx`, kontXlsx(list));
-      if (datevCfg.stapel==="karte"){ const sl=stapelList(list); if (sl.length) root.file(`DATEV_Buchungsstapel_nur_Karten_${tag}.csv`, datevCsv(sl)); }
-      const bz=root.folder("2_Belege_einzeln_fuer_DATEV"); const zg=new Map(); for (const b of list){ const k=zielOf(b); if (!zg.has(k)) zg.set(k,[]); zg.get(k).push(b); }
-      for (const [k, l] of zg) await addImages(bz.folder(k), l, st);
+      st.textContent="Listen werden erstellt …";
+      await buildPaketTeile(root, list, tag, st, false);
       st.textContent="Paket wird gepackt …";
       const zipData = await z.generateAsync({type:"uint8array", compression:"STORE"});
       await save(`Monatspaket_${tag}.zip`, zipData); lastPaket={tag, list, monat:curM, nachtrag:nurNeu, groesse:zipData.length}; showMailBox(); st.textContent+=warnOpen(list); done.push(["exportiert", list]);
     }
     else if (kind==="kbpdf"){ if(!kb.length){st.textContent="Keine Kassenbuch-Belege dabei.";return;} await save(`Kassenbuch-Liste_${tag}.pdf`, kbPdf(kb)); st.textContent+=warnOpen(kb); done.push(["kbExportiert", kb]); }
     else if (kind==="kbxlsx"){ if(!kb.length){st.textContent="Keine Kassenbuch-Belege dabei.";return;} await save(`Kassenbuch-Liste_${tag}.xlsx`, kbXlsx(kb)); st.textContent+=warnOpen(kb); done.push(["kbExportiert", kb]); }
-    else if (kind==="kontpdf"){ await save(`Kontierung_${tag}.pdf`, kontPdf(list)); st.textContent+=warnOpen(list); }
-    else if (kind==="kontxlsx"){ await save(`Kontierung_${tag}.xlsx`, kontXlsx(list)); st.textContent+=warnOpen(list); }
+    else if (kind==="kontpdf"){ if(!kb.length){st.textContent="Keine Bar-Bewegungen.";return;} await save(`Kontierung_Kassenbuch_${tag}.pdf`, kontPdf(kb)); st.textContent+=warnOpen(kb); }
+    else if (kind==="kontxlsx"){ if(!kb.length){st.textContent="Keine Bar-Bewegungen.";return;} await save(`Kontierung_Kassenbuch_${tag}.xlsx`, kontXlsx(kb)); st.textContent+=warnOpen(kb); }
+    else if (kind==="bankpdf"){ const bl=bankList(list); if(!bl.length){st.textContent="Keine Bank- oder Kartenbelege.";return;} await save(`Liste_Bank_Karte_${tag}.pdf`, bankPdf(bl)); st.textContent+=warnOpen(bl); }
     else if (kind==="kasse"){ if(!bar.length){st.textContent="Keine Barbelege in "+mLabel(curM)+".";return;}
       await save(`Kassenbuch_Bar_${tag}.csv`, csv(kasseRows(bar))); st.textContent+=warnOpen(bar); done.push(["kbExportiert", bar]); }
     else if (kind==="datev"){ const sl=stapelList(list); if (!sl.length){ st.textContent="Keine Kartenzahlungen in "+mLabel(curM)+"."; return; }
       await save(`EXTF_Buchungsstapel_Karten_${tag}.csv`, datevCsv(sl)); done.push(["exportiert", sl]); st.textContent += (datevCfg.berater&&datevCfg.mandant ? "" : " Hinweis: Berater- und Mandantennummer fehlen noch (DATEV-Einstellungen).") + warnOpen(sl); }
-    else if (kind==="positionen"){ await save(`Einzelartikel_${tag}.xlsx`, positionenXlsx(list)); }
+    else if (kind==="positionen"){ if(!kb.length){st.textContent="Keine Bar-Bewegungen.";return;} await save(`Einzelartikel_Kassenbuch_${tag}.xlsx`, positionenXlsx(kb)); }
     else if (kind==="bilderpdf"){ await save(`Bonbilder_${tag}.pdf`, await buildPdf(list, st, "bilder")); }
     else if (kind==="zip" || kind.startsWith("zip:")){ if (!window.JSZip) throw new Error("ZIP-Modul nicht geladen");
       const ziel = kind.startsWith("zip:") ? kind.slice(4) : null; const z=new JSZip();
-      if (ziel){ const l=list.filter(b=>zielOf(b)===ziel); if (!l.length){ st.textContent="Keine Belege für "+ziel+"."; return; } await addImages(z, l, st); await save(`Belege_${safeName(ziel)}_${tag}.zip`, await z.generateAsync({type:"uint8array", compression:"STORE"})); done.push(["exportiert", l]); }
-      else { const zg=new Map(); for (const b of list){ const k=zielOf(b); if (!zg.has(k)) zg.set(k,[]); zg.get(k).push(b); } for (const [k,l] of zg) await addImages(z.folder(k), l, st); await save(`Belege_einzeln_${tag}.zip`, await z.generateAsync({type:"uint8array", compression:"STORE"})); done.push(["exportiert", list]); } }
+      if (ziel){ const l=list.filter(b=>zielOf(b)===ziel); if (!l.length){ st.textContent="Keine Belege für "+ziel+"."; return; } await addImages(z, l, st, false, ziel!=="Kasse"); await save(`Belege_${safeName(ziel)}_${tag}.zip`, await z.generateAsync({type:"uint8array", compression:"STORE"})); done.push(["exportiert", l]); }
+      else { const zg=new Map(); for (const b of list){ const k=zielOf(b); if (!zg.has(k)) zg.set(k,[]); zg.get(k).push(b); } for (const [k,l] of zg) await addImages(z.folder(k), l, st, false, k!=="Kasse"); await save(`Belege_einzeln_${tag}.zip`, await z.generateAsync({type:"uint8array", compression:"STORE"})); done.push(["exportiert", list]); } }
     if (done.length){ const msg=st.textContent; st.textContent=msg+" Wird als exportiert markiert …"; for (const [f,l] of done) await markExported(l.filter(b=>b.status!=="lesen"), f, true); st.textContent=msg; }
   } catch(e){ st.textContent = "Export fehlgeschlagen: " + (e?.message||"unbekannter Fehler"); }
   finally { btn.disabled=false; }
@@ -1585,9 +1615,7 @@ $("#exMail").onclick=async()=>{ if (!lastPaket) return; const st=$("#exStatus"),
   try {
     st.textContent="E-Mail wird vorbereitet …";
     const c=collector(), r=c.root.folder(rootN);
-    r.file(`1_Kontierung_Steuerberater_${tag}.pdf`, kontPdf(p.list)); r.file(`1_Kontierung_Steuerberater_${tag}.xlsx`, kontXlsx(p.list));
-    if ($("#exMailImgs").checked){ const bz=r.folder("2_Belege_einzeln"); const zg=new Map(); for (const b of p.list){ const k=zielOf(b); if (!zg.has(k)) zg.set(k,[]); zg.get(k).push(b); }
-      for (const [k,l] of zg) await addImages(bz.folder(k), l, st, true); }
+    await buildPaketTeile(r, p.list, tag, st, true, !$("#exMailImgs").checked);
     const size=d=>d.byteLength!=null?d.byteLength:d.length;
     const groups=[]; let g=[], sz=0;
     for (const f of c.files){ const n=size(f[1]); if (g.length && sz+n>MAIL_MAX){ groups.push(g); g=[]; sz=0; } g.push(f); sz+=n; }
