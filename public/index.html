@@ -676,10 +676,10 @@ function applyTSE(doc, t){
 }
 
 /* ---------- Auslesen mit Claude ---------- */
-const KAT = ["Lebensmittel","Getränke","Reinigungsmittel","Deko und Blumen","Gästeaufwendungen","Porto","Bürobedarf","Benzin und Diesel","Fahrzeugkosten sonstige","Instandhaltung","Leuchtmittel","Werkzeug und Material","Bewirtung","Reisekosten und Parken","Telefon und Internet","Fachliteratur","Geschenke","Schwimmbad","Barauszahlung und Lohn","Sonstige Betriebskosten","Nicht zuordenbar"];
+const KAT = ["Lebensmittel","Getränke","Reinigungsmittel","Deko und Blumen","Gästeaufwendungen","Porto","Bürobedarf","Benzin und Diesel","Fahrzeugkosten sonstige","Instandhaltung","Leuchtmittel","Werkzeug und Material","Bewirtung","Reisekosten und Parken","Telefon und Internet","Fachliteratur","Geschenke","Schwimmbad","Barauszahlung und Lohn","Sonstige Betriebskosten","Nicht zuordenbar","Privat"];
 const KAT_ALT = {"Kraftstoff":"Benzin und Diesel","Fahrzeug":"Fahrzeugkosten sonstige","Porto und Versand":"Porto","Reinigung und Hygiene":"Reinigungsmittel","Sonstiges":"Sonstige Betriebskosten"};
 const katN = k => KAT_ALT[k] || k;
-const KAT_HILFE = `Lebensmittel (Essen, Zutaten, Obst, Gemüse, Fleisch, Milchprodukte, Gewürze), Getränke (Wasser, Saft, Limo, Bier, Wein, Spirituosen, Kaffee- und Teegetränke; Pfand zählt zu Getränke), Reinigungsmittel (Putz-, Spül-, Waschmittel, Müllbeutel, Hygieneartikel), Deko und Blumen, Gästeaufwendungen (Dinge für Gäste, z. B. Servietten, Kerzen, Gästeartikel), Porto, Bürobedarf, Benzin und Diesel (Kraftstoff, AdBlue), Fahrzeugkosten sonstige (Autowäsche, Öl, Scheibenwischer, Zubehör), Instandhaltung (Reparatur- und Baumarktmaterial), Leuchtmittel (Glühbirnen, LED-Lampen), Werkzeug und Material, Bewirtung (Restaurantbesuch mit Geschäftspartnern), Reisekosten und Parken, Telefon und Internet, Fachliteratur, Geschenke, Schwimmbad (Chlor, pH-Mittel, Poolpflege, Filter, Schwimmbadtechnik und -zubehör), Barauszahlung und Lohn (Quittungen über Barauszahlungen, Lohn oder Aushilfslohn bar), Sonstige Betriebskosten (klar betrieblich, aber keine der genannten Kategorien), Nicht zuordenbar (wenn wirklich keine Kategorie passt oder der Inhalt unklar ist)`;
+const KAT_HILFE = `Lebensmittel (Essen, Zutaten, Obst, Gemüse, Fleisch, Milchprodukte, Gewürze), Getränke (Wasser, Saft, Limo, Bier, Wein, Spirituosen, Kaffee- und Teegetränke; Pfand zählt zu Getränke), Reinigungsmittel (Putz-, Spül-, Waschmittel, Müllbeutel, Hygieneartikel), Deko und Blumen, Gästeaufwendungen (Dinge für Gäste, z. B. Servietten, Kerzen, Gästeartikel), Porto, Bürobedarf, Benzin und Diesel (Kraftstoff, AdBlue), Fahrzeugkosten sonstige (Autowäsche, Öl, Scheibenwischer, Zubehör), Instandhaltung (Reparatur- und Baumarktmaterial), Leuchtmittel (Glühbirnen, LED-Lampen), Werkzeug und Material, Bewirtung (Restaurantbesuch mit Geschäftspartnern), Reisekosten und Parken, Telefon und Internet, Fachliteratur, Geschenke, Schwimmbad (Chlor, pH-Mittel, Poolpflege, Filter, Schwimmbadtechnik und -zubehör), Barauszahlung und Lohn (Quittungen über Barauszahlungen, Lohn oder Aushilfslohn bar), Sonstige Betriebskosten (klar betrieblich, aber keine der genannten Kategorien), Nicht zuordenbar (wenn wirklich keine Kategorie passt oder der Inhalt unklar ist), Privat (eindeutig private Dinge: Kleidung, Schuhe, Tierfutter, Zigaretten und Tabak)`;
 const PROMPT = `Du liest einen deutschen Kassenbeleg (Kassenbon, Quittung oder digitaler Bon aus einer App wie Lidl Plus oder Penny). Die Bilder sind Teile oder Seiten DESSELBEN Belegs, ggf. kontrastverstärkt (schwarz-weiß); das letzte Bild ist meist das farbige Original ohne Bearbeitung, dort sind Kugelschreiber-Vermerke oft besser zu sehen. Evtl. evtl. schief, gedreht, unscharf oder schlecht belichtet. Lies sorgfältig.
 Antworte NUR mit einem JSON-Objekt:
 {"haendler": string|null, "datum": "YYYY-MM-DD"|null, "uhrzeit": "HH:MM"|null, "betrag": number|null, "zahlart": "bar"|"ec"|"kreditkarte"|"sonstig"|"unbekannt", "mwst": [{"satz": number, "netto": number|null, "steuer": number|null, "brutto": number|null}], "belegnummer": string|null, "karte_endziffern": string|null, "kategorie": string, "artikel": string, "positionen": [{"text": string, "betrag": number, "satz": number, "kategorie": string}], "quelle": "foto"|"digital", "handschrift": {"text": string|null, "zahlart": "bar"|"ec"|"kreditkarte"|null, "privat": boolean, "aus_kasse": boolean, "karte_endziffern": string|null}, "unsicher": [string], "hinweis": string|null, "ist_beleg": boolean}
@@ -921,7 +921,7 @@ async function reread(b){
     let colorAI=null, tse=null;
     for (const id of b.bildIds||[]){ const bl = await getBlob(id); const im = await loadImg(bl); if (!colorAI) colorAI = await toBlob(canvasOf(im,1400),0.8); if (!tse) try { tse = await findQR(canvasOf(im,2600)); } catch(e){} for (const s of slices(enhance(canvasOf(im,2200)))) forAI.push(await toBlob(s,0.82)); }
     const r = normAI(await readReceipt(forAI, colorAI)); if (tse) applyTSE(r, tse); else r.qrHinweis = null; if (b.originalExt==="pdf" || (b.originalId && !b.originalExt)) r.quelle="digital";
-    await col.doc(b.id).update({...r, monat: r.datum ? r.datum.slice(0,7) : b.monat, status:"fertig", geprueft:false, ...(b.exportiert?{nachExportGeaendert:Date.now()}:{})});
+    await col.doc(b.id).update({...r, monat: b.buchungsdatum ? b.buchungsdatum.slice(0,7) : r.datum ? r.datum.slice(0,7) : b.monat, status:"fertig", geprueft:false, ...(b.exportiert?{nachExportGeaendert:Date.now()}:{})});
     dlg.close(); toast("Neu ausgelesen.");
   } catch(e){ toast("Auslesen fehlgeschlagen. Bitte Werte selbst eintragen."); }
   finally { btn.disabled=false; btn.textContent="Neu auslesen"; }
@@ -1038,6 +1038,7 @@ function render(){
     const s=document.createElement("div"); s.className="rsub";
     const dt=document.createElement("span"); dt.className="mono"; dt.textContent = b.datum ? fmtD(b.datum) : "ohne Datum"; s.append(dt);
     s.append(pill((ZA[b.zahlart]||"Unbekannt") + (b.karteEnd ? " …"+b.karteEnd : ""), b.zahlart||"unbekannt"));
+    if (b.buchungsdatum) s.append(pill("gebucht am "+fmtD(b.buchungsdatum),"dig"));
     if (isNeu(b)) s.append(pill("Neu","neu"));
     else if (b.exportiert && b.nachExportGeaendert) s.append(pill("nach Export geändert","warn"));
     if (cardUnknown(b)) s.append(pill(b.karteEnd ? "Karte unbekannt" : "Karte zuordnen","warn"));
@@ -1130,7 +1131,7 @@ $("#dSave").onclick=async()=>{
     einlageAus: bB==="privat" ? !$("#fEinl").checked : false, bereich: bB, bereichManuell: (curZ==="bar"||curZ==="privatkarte") ? true : (!autoB ? isKarte(curZ) || bB==="privat" : bB!==autoB) };
   if (Array.isArray(cur.positionen) && cur.positionen.length){ const np=cur.positionen.map(p=>({...p})); document.querySelectorAll("#fPos select").forEach(sel=>{ const p=np[+sel.dataset.i]; if (p) p.kategorie=sel.value||null; }); extra.positionen=np; }
   const upd={ ...extra, datum, betrag, zahlart:curZ, haendler:$("#fHaendler").value.trim().slice(0,60), kategorie:$("#fKat").value, artikel:$("#fArt").value.trim().slice(0,120),
-    belegnummer:$("#fBnr").value.trim().slice(0,40), quelle:$("#fQuelle").value, mwst:mw, monat: datum?datum.slice(0,7):cur.monat, geprueft:true, unsicher:[], status: cur.status==="lesen"?"lesen":"fertig", hinweis:null };
+    belegnummer:$("#fBnr").value.trim().slice(0,40), quelle:$("#fQuelle").value, mwst:mw, monat: cur.buchungsdatum ? cur.buchungsdatum.slice(0,7) : (datum?datum.slice(0,7):cur.monat), geprueft:true, unsicher:[], status: cur.status==="lesen"?"lesen":"fertig", hinweis:null };
   const savedId=cur.id, moved = datum && datum.slice(0,7)!==curM;
   if (cur.exportiert) upd.nachExportGeaendert = Date.now();
   try { await col.doc(savedId).update(upd); dlg.close();
@@ -1227,7 +1228,7 @@ function splitRows(b){
 const WARE = ["Lebensmittel"];   // Konto je Steuersatz (7 % / 19 %)
 const EINL_KAT = ["Lebensmittel","Getränke"];   // auf Privatbons trotzdem betrieblich (Einlage)
 function kto(v){ const L=Math.min(8,Math.max(4,Number(datevCfg.kontenlaenge)||4)); v=String(v||"").replace(/\D/g,""); return v && v.length<L ? v.padEnd(L,"0") : v; }
-function aufwandKonto(kat, satz){ if (datevCfg.weAktiv && WARE.includes(kat)){ if (Number(satz)===7 && datevCfg.we7) return datevCfg.we7; if (Number(satz)===19 && datevCfg.we19) return datevCfg.we19; } return datevCfg.kat[kat] || datevCfg.kat["Nicht zuordenbar"] || datevCfg.kat["Sonstige Betriebskosten"]; }
+function aufwandKonto(kat, satz){ if (kat==="Privat") return datevCfg.privat; if (datevCfg.weAktiv && WARE.includes(kat)){ if (Number(satz)===7 && datevCfg.we7) return datevCfg.we7; if (Number(satz)===19 && datevCfg.we19) return datevCfg.we19; } return datevCfg.kat[kat] || datevCfg.kat["Nicht zuordenbar"] || datevCfg.kat["Sonstige Betriebskosten"]; }
 function gegenKonto(b){ if (ausKasse(b)) return datevCfg.vkKasse||datevCfg.kasse; if (b._karte?.konto) return b._karte.konto; return b.zahlart==="kreditkarte" ? datevCfg.kredit : datevCfg.bank; }
 const dNum = n => (Math.abs(n)||0).toFixed(2).replace(".",",");
 const q1252 = v => '"'+String(v??"").replace(/"/g,'""')+'"';
@@ -1316,7 +1317,7 @@ drop.addEventListener("drop",e=>{e.preventDefault(); drop.classList.remove("over
 document.addEventListener("paste",e=>{ const fs=[...(e.clipboardData?.files||[])].filter(f=>/^image\/|pdf/.test(f.type)); if (fs.length) enqueue(fs); });
 
 /* ---------- Export ---------- */
-function numbered(){ const items=belege.filter(b=>b.monat===curM && (b.bereich==="geschaeft" || einlBon(b))).sort((a,b)=>(a.datum||"9999").localeCompare(b.datum||"9999") || a.erstellt-b.erstellt); const [y,m]=curM.split("-"), pre=`${y}${m}-`, pad=i=>pre+String(i).padStart(3,"0");
+function numbered(){ const items=belege.filter(b=>b.monat===curM && (b.bereich==="geschaeft" || einlBon(b))).map(b=>b.buchungsdatum ? {...b, datum:b.buchungsdatum, belegdatum:b.datum, haendler:`${b.haendler||"Beleg"} (Beleg vom ${fmtD(b.datum)})`} : b).sort((a,b)=>(a.datum||"9999").localeCompare(b.datum||"9999") || a.erstellt-b.erstellt); const [y,m]=curM.split("-"), pre=`${y}${m}-`, pad=i=>pre+String(i).padStart(3,"0");
   // Bereits exportierte Belege behalten ihre Nummer, nachgereichte bekommen die nächsten freien Nummern
   const fest=b=>b.exportiert && b.exportNr && b.exportNr.startsWith(pre) ? b.exportNr : null;
   let max=0; for (const b of items){ const f=fest(b); if (f) max=Math.max(max, parseInt(f.slice(pre.length),10)||0); }
@@ -1440,7 +1441,9 @@ function kontRows(b){
   if (b._entnahme) return [{konto:kto(datevCfg.privat), kat:"Privatentnahme", satz:null, brutto:b.betrag, art: b.zahlart==="bar" ? "Privat aus Kasse" : "Privatentnahme", gegen:zahlweg(b).konto}];
   if (b.betrag==null) return [];
   const g=new Map();
-  for (const r of splitRows(b)){ if (r.brutto==null) continue; const konto=kto(aufwandKonto(r.kat, r.satz)); const k=konto+"|"+(r.satz??""); const e=g.get(k)||{konto, kat:r.kat, satz:r.satz, brutto:0, art:"Ausgabe", gegen:zahlweg(b).konto}; e.brutto=r2e(e.brutto+r.brutto); g.set(k,e); }
+  for (const r of splitRows(b)){ if (r.brutto==null) continue;
+    if (r.kat==="Privat"){ const k="P"; const e=g.get(k)||{konto:kto(datevCfg.privat), kat:"private Artikel", satz:null, brutto:0, art: ausKasse(b) ? "Privat aus Kasse" : "Privatentnahme", gegen:zahlweg(b).konto}; e.brutto=r2e(e.brutto+r.brutto); g.set(k,e); continue; }
+    const konto=kto(aufwandKonto(r.kat, r.satz)); const k=konto+"|"+(r.satz??""); const e=g.get(k)||{konto, kat:r.kat, satz:r.satz, brutto:0, art:"Ausgabe", gegen:zahlweg(b).konto}; e.brutto=r2e(e.brutto+r.brutto); g.set(k,e); }
   return [...g.values()];
 }
 const imKassenbuch = b => (ausKasse(b) && b.bereich!=="privat") || einlBon(b);
