@@ -1450,23 +1450,37 @@ const imKassenbuch = b => (ausKasse(b) && b.bereich!=="privat") || einlBon(b);
 const bankList = list => list.filter(b=>!imKassenbuch(b) && b.bereich!=="privat");
 const kbList = list => list.filter(imKassenbuch);
 const satzTxt = s => s==null || s==="" ? "" : String(s).replace(".",",")+" %";
+// Kassenbuch: eine Zeile je Beleg (Wareneinkauf, Artikel 200 in Hotline); Privat, Einlage und Lohn als eigene Zeilen.
+// Die Aufteilung nach Konto und Steuersatz steht nur in der Kontierung (Verrechnungskonto).
+function kbZeilen(b){
+  const out=[], m=new Map();
+  for (const r of kontRows(b)){
+    let key, row;
+    if (r.art==="Ausgabe" && r.kat==="Barauszahlung und Lohn"){ key="L"; row={konto:r.konto, kat:r.kat, satz:null, art:"Barauszahlung / Lohn", gegen:r.gegen}; }
+    else if (r.art==="Ausgabe"){ key="W"; row={konto:kto(datevCfg.vkKasse||datevCfg.kasse), kat:"Wareneinkauf (Artikel 200)", satz:null, art:"Ausgabe", gegen:r.gegen}; }
+    else { key=r.art; row={konto:r.konto, kat:r.art==="Einlage (Privatbon)" ? "" : r.kat, satz:null, art:r.art, gegen:r.gegen}; }
+    const e=m.get(key)||{...row, brutto:0}; e.brutto=r2e(e.brutto+r.brutto); m.set(key,e);
+  }
+  for (const k of ["W","L"]) if (m.has(k)){ out.push(m.get(k)); m.delete(k); }
+  return out.concat([...m.values()]);
+}
 function kbRows(list){ // Tabelle für Kassenbuch: Zeilen und Tagessummen
   const rows=[]; let day=null, dSum=0, tot={aus:0, ent:0, ein:0};
   const flush=()=>{ if (day!==null) rows.push({sum:true, datum:day, brutto:r2e(dSum)}); };
   for (const b of list){
     if (b.datum!==day){ flush(); day=b.datum; dSum=0; }
-    for (const r of kontRows(b)){ rows.push({b, r}); dSum+=r.brutto; if (r.art==="Ausgabe") tot.aus+=r.brutto; else if (r.art==="Privatentnahme"||r.art==="Privat aus Kasse") tot.ent+=r.brutto; else tot.ein+=r.brutto; }
+    for (const r of kbZeilen(b)){ rows.push({b, r}); dSum+=r.brutto; if (r.art==="Ausgabe"||r.art==="Barauszahlung / Lohn") tot.aus+=r.brutto; else if (r.art==="Privatentnahme"||r.art==="Privat aus Kasse") tot.ent+=r.brutto; else tot.ein+=r.brutto; }
   }
   flush(); return {rows, tot};
 }
 function kbXlsx(list){
   if (!window.XLSX) throw new Error("Excel-Modul nicht geladen");
   const {rows, tot}=kbRows(list);
-  const a=[["Datum","Beleg-Nr.","Händler","Art","Kategorie","Konto","Gegenkonto","USt-Satz","Brutto","darin USt","Bon-Nr."]];
-  for (const x of rows){ if (x.sum){ a.push(["Summe "+fmtD(x.datum),"","","","","","","",x.brutto]); a.push([]); continue; }
-    a.push([fmtD(x.b.datum), x.b.nr, x.b.haendler||"", x.r.art, x.r.kat, x.r.konto, x.r.gegen||"", x.r.satz??"", x.r.brutto, ustOf(x.r.brutto,x.r.satz), x.b.belegnummer||""]); }
-  a.push([]); a.push(["Summe Ausgaben bar","","","","","","","",r2e(tot.aus)]); a.push(["Summe Privat aus Kasse (Privatentnahmen)","","","","","","","",r2e(tot.ent)]); a.push(["Summe Einlagen (Privatbons)","","","","","","","",r2e(tot.ein)]);
-  const wb=XLSX.utils.book_new(); const ws=XLSX.utils.aoa_to_sheet(a); ws["!cols"]=[{wch:16},{wch:12},{wch:20},{wch:18},{wch:20},{wch:9},{wch:11},{wch:8},{wch:10},{wch:10},{wch:12}];
+  const a=[["Datum","Beleg-Nr.","Händler","Art","Buchung","Konto","Betrag","Bon-Nr."]];
+  for (const x of rows){ if (x.sum){ a.push(["Summe "+fmtD(x.datum),"","","","","",x.brutto]); a.push([]); continue; }
+    a.push([fmtD(x.b.datum), x.b.nr, x.b.haendler||"", x.r.art, x.r.kat, x.r.konto, x.r.brutto, x.b.belegnummer||""]); }
+  a.push([]); a.push(["Summe Ausgaben bar","","","","","",r2e(tot.aus)]); a.push(["Summe Privat aus Kasse (Privatentnahmen)","","","","","",r2e(tot.ent)]); a.push(["Summe Einlagen (Privatbons)","","","","","",r2e(tot.ein)]);
+  const wb=XLSX.utils.book_new(); const ws=XLSX.utils.aoa_to_sheet(a); ws["!cols"]=[{wch:16},{wch:12},{wch:22},{wch:18},{wch:26},{wch:9},{wch:10},{wch:12}];
   XLSX.utils.book_append_sheet(wb,ws,"Kassenbuch "+curM); return XLSX.write(wb,{type:"array",bookType:"xlsx"});
 }
 function pdfHead(doc, title, sub){ doc.setFont("helvetica","bold"); doc.setFontSize(15); doc.text(title, 14, 16); doc.setFont("helvetica","normal"); doc.setFontSize(9.5); let y=22; for (const l of [].concat(sub||[])){ doc.text(l,14,y); y+=4.6; } return y+1; }
@@ -1474,10 +1488,10 @@ function pdfFoot(doc){ const n=doc.getNumberOfPages(); for (let i=1;i<=n;i++){ d
 function kbPdf(list){
   if (!window.jspdf) throw new Error("PDF-Modul nicht geladen");
   const {jsPDF}=window.jspdf; const doc=new jsPDF({unit:"mm",format:"a4"}); const {rows, tot}=kbRows(list);
-  const y=pdfHead(doc, "Kassenbuch-Liste "+mLabel(curM), [`Zum Eintragen in die Hotelsoftware. Ausgaben bar: ${fmtE(tot.aus)} · Privat aus Kasse: ${fmtE(tot.ent)} · Einlagen aus Privatbons: ${fmtE(tot.ein)}`, "Einlage (Privatbon) = Lebensmittel/Getränke privat bezahlt, Gegenkonto Privateinlage."]);
-  const body=[]; for (const x of rows){ if (x.sum){ body.push([{content:"Summe "+fmtD(x.datum), colSpan:6, styles:{fontStyle:"bold", fillColor:[232,240,237]}}, {content:fmtE(x.brutto), styles:{fontStyle:"bold", halign:"right", fillColor:[232,240,237]}}, {content:"", styles:{fillColor:[232,240,237]}}]); continue; }
-    body.push([fmtD(x.b.datum), x.b.nr, x.b.haendler||"", (x.r.art==="Ausgabe" ? x.r.kat : x.r.art+(x.r.kat&&x.r.kat!=="Privatentnahme"?": "+x.r.kat:""))+(x.b.zahlart==="privatkarte"?" (private Karte, aus Kasse erstattet)":""), x.r.konto, satzTxt(x.r.satz), fmtE(x.r.brutto), x.r.satz ? fmtE(ustOf(x.r.brutto,x.r.satz)) : ""]); }
-  doc.autoTable({startY:y, head:[["Datum","Nr.","Händler","Kategorie / Art","Konto","USt","Brutto","darin USt"]], body, styles:{fontSize:8.5, cellPadding:1.5}, headStyles:{fillColor:[15,107,90]}, columnStyles:{6:{halign:"right"},7:{halign:"right"}}});
+  const y=pdfHead(doc, "Kassenbuch-Liste "+mLabel(curM), [`Zum Eintragen in die Hotelsoftware. Ausgaben bar: ${fmtE(tot.aus)} · Privat aus Kasse: ${fmtE(tot.ent)} · Einlagen aus Privatbons: ${fmtE(tot.ein)}`, `Eine Zeile je Beleg: Wareneinkauf (Artikel 200) gegen Verrechnungskonto ${kto(datevCfg.vkKasse||datevCfg.kasse)}. Privat, Einlagen und Lohn als eigene Zeile.`, "Aufteilung nach Konten und Steuersätzen: siehe Kontierung. Einlage (Privatbon) = Lebensmittel/Getränke privat bezahlt."]);
+  const body=[]; for (const x of rows){ if (x.sum){ body.push([{content:"Summe "+fmtD(x.datum), colSpan:5, styles:{fontStyle:"bold", fillColor:[232,240,237]}}, {content:fmtE(x.brutto), styles:{fontStyle:"bold", halign:"right", fillColor:[232,240,237]}}, {content:"", styles:{fillColor:[232,240,237]}}]); continue; }
+    body.push([fmtD(x.b.datum), x.b.nr, x.b.haendler||"", (x.r.art==="Ausgabe"||x.r.art==="Barauszahlung / Lohn" ? x.r.kat : x.r.art+(x.r.kat&&x.r.kat!=="Privatentnahme"?": "+x.r.kat:""))+(x.b.zahlart==="privatkarte"?" (private Karte, aus Kasse erstattet)":""), x.r.konto, fmtE(x.r.brutto), x.b.belegnummer||""]); }
+  doc.autoTable({startY:y, head:[["Datum","Nr.","Händler","Buchung","Konto","Betrag","Bon-Nr."]], body, styles:{fontSize:8.5, cellPadding:1.5}, headStyles:{fillColor:[15,107,90]}, columnStyles:{0:{cellWidth:19},1:{cellWidth:21},2:{cellWidth:42},3:{cellWidth:48},4:{cellWidth:15},5:{halign:"right",cellWidth:20},6:{fontSize:7}}});
   if (!rows.length){ doc.text("Keine Barbelege oder Einlagen in diesem Monat.", 14, y+8); }
   pdfFoot(doc); return doc.output("arraybuffer");
 }
