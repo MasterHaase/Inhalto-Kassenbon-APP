@@ -317,6 +317,7 @@ dialog::backdrop{background:rgba(10,20,16,.55)}
       <button class="btn" type="button" data-ex="kbxlsx">Kassenbuch-Liste · Excel<small>Gleiche Liste als Tabelle</small></button>
       <button class="btn" type="button" data-ex="kontpdf">Kontierung Kassenbuch · PDF<small>Für den Steuerberater: nur Bar, Konto je Beleg, Summen je Konto</small></button>
       <button class="btn" type="button" data-ex="kontxlsx">Kontierung Kassenbuch · Excel<small>Gleiche Übersicht als Tabelle</small></button>
+      <button class="btn" type="button" data-ex="allemonate">Alle Monate · Kassenbuch und Kontierung<small>ZIP mit Kassenbuch-Liste und Kontierung (PDF und Excel) je Monat</small></button>
       <button class="btn" type="button" data-ex="bankpdf">Liste Bank / Karte · PDF<small>EC, Kreditkarte, Überweisung: Belege für den DATEV-Posteingang</small></button>
       <button class="btn" type="button" data-ex="zip">Belege einzeln · ZIP<small>Alle, in Ordnern Kasse / Bank / Kreditkarte</small></button>
       <span id="zipZiele" style="display:contents"></span>
@@ -1564,7 +1565,16 @@ async function buildPaketTeile(root, list, tag, st, small, ohneBilder){
     if (!ohneBilder){ const bz=b.folder("Belege_fuer_DATEV_Posteingang"); const zg=new Map(); for (const x of bl){ const k=zielOf(x); if (!zg.has(k)) zg.set(k,[]); zg.get(k).push(x); }
       for (const [k,l] of zg) await addImages(bz.folder(k), l, st, small, true); } }
 }
+async function exportAlleMonate(st){
+  const save0=curM, ms=[...new Set(belege.map(b=>b.monat).filter(Boolean))].sort(), z=new JSZip(); let n=0;
+  try { for (const m of ms){ curM=m; const kb=kbList(numbered()); if (!kb.length) continue; n++; st.textContent=`${mLabel(m)} …`;
+      const f=z.folder(m), t=m; f.file(`Kassenbuch-Liste_${t}.pdf`, kbPdf(kb)); f.file(`Kassenbuch-Liste_${t}.xlsx`, kbXlsx(kb)); f.file(`Kontierung_Kassenbuch_${t}.pdf`, kontPdf(kb)); f.file(`Kontierung_Kassenbuch_${t}.xlsx`, kontXlsx(kb)); } }
+  finally { curM=save0; }
+  if (!n){ st.textContent="Keine Bar-Bewegungen vorhanden."; return; }
+  await save(`Kassenbuch_und_Kontierung_alle_Monate.zip`, await z.generateAsync({type:"uint8array"}));
+}
 async function doExport(kind, btn){
+  if (kind==="allemonate"){ btn.disabled=true; try { if (!window.JSZip) throw new Error("ZIP-Modul nicht geladen"); await exportAlleMonate($("#exStatus")); } catch(e){ $("#exStatus").textContent="Export fehlgeschlagen: "+(e?.message||"unbekannter Fehler"); } finally { btn.disabled=false; } return; }
   const alle=numbered(); const st=$("#exStatus");
   const nurNeu = !$("#exNewBox").hidden && $("#exNurNeu").checked;
   const kbFeld = kind==="kbpdf"||kind==="kbxlsx"||kind==="kasse";
