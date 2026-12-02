@@ -1,7 +1,8 @@
 // Bon auslesen mit Claude: Prompt + bis zu 6 Bilder rein, JSON raus
 import type { Config, Context } from "@netlify/functions";
 import Anthropic from "@anthropic-ai/sdk";
-import { readSession, json, unauthorized, sameOrigin } from "../lib/auth.mts";
+import { readSession, json, unauthorized, sameOrigin, gesperrt } from "../lib/auth.mts";
+import { getDatabase } from "@netlify/database";
 
 const MAX_IMAGES = 6;
 const IMG_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
@@ -16,7 +17,9 @@ function extractJson(text: string): unknown {
 
 export default async (req: Request, context: Context) => {
   if (!sameOrigin(req)) return json({ error: "Nicht erlaubt." }, 403);
-  if (!readSession(context)) return unauthorized();
+  const who = await readSession(context);
+  if (!who) return unauthorized();
+  if (who.gesperrt) return gesperrt();
   if (req.method === "GET") return json({ images: { maxCount: MAX_IMAGES } });
   if (req.method !== "POST") return json({ error: "Methode nicht erlaubt." }, 405);
   const apiKey = Netlify.env.get("ANTHROPIC_API_KEY");
@@ -45,6 +48,13 @@ export default async (req: Request, context: Context) => {
       messages: [{ role: "user", content }],
     } as any);
     const msg = await stream.finalMessage();
+    // Verbrauch je Firma und Monat mitzählen (für die Kostenübersicht)
+    try {
+      const monat = new Date().toISOString().slice(0, 7), u: any = msg.usage || {};
+      const inp = (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0);
+      await getDatabase().sql`INSERT INTO usage (tenant_id, monat, ai_calls, input_tokens, output_tokens) VALUES (${who.tenant}, ${monat}, 1, ${inp}, ${u.output_tokens || 0})
+        ON CONFLICT (tenant_id, monat) DO UPDATE SET ai_calls = usage.ai_calls + 1, input_tokens = usage.input_tokens + EXCLUDED.input_tokens, output_tokens = usage.output_tokens + EXCLUDED.output_tokens`;
+    } catch {}
     if (msg.stop_reason === "refusal") return json({ error: "Das Bild konnte nicht ausgelesen werden." }, 422);
     const text = msg.content.filter(b => b.type === "text").map(b => (b as any).text).join("");
     return json(extractJson(text));

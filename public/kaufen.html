@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Inhalto Kassenbon-App</title>
+<meta name="description" content="Kassenbons scannen, automatisch auslesen und fertig für Kassenbuch und DATEV exportieren. 99 € pro Jahr.">
+<meta name="theme-color" content="#0f6b5a">
+<link rel="icon" href="logo.svg">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root{--bg:#eef1ef;--paper:#fff;--ink:#18241f;--muted:#5d6b65;--line:#d5ddd9;--accent:#0f6b5a;--soft:#d9efe9;--err:#8a1f1f;--errbg:#fbe9e9}
+@media (prefers-color-scheme:dark){:root{--bg:#111816;--paper:#1a2421;--ink:#e6eeea;--muted:#9aaba4;--line:#2c3a35;--accent:#3fb59b;--soft:#16352d;--err:#f2b8b8;--errbg:#3a1d1d}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:960px;margin:0 auto;padding:16px 16px 40px}
+header{display:flex;align-items:center;gap:12px;margin:6px 0 22px}
+header img{width:44px;height:44px;border-radius:11px}
+header b{flex:1;font-size:1.1rem}
+header a{color:var(--accent);font-weight:600;text-decoration:none}
+.hero{display:grid;grid-template-columns:1.2fr 1fr;gap:20px;align-items:start}
+@media (max-width:760px){.hero{grid-template-columns:1fr}}
+h1{font-size:clamp(1.7rem,4.5vw,2.5rem);line-height:1.15;margin:0 0 12px}
+.lead{font-size:1.1rem;color:var(--muted);margin:0 0 18px}
+ul.f{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+ul.f li{display:flex;gap:10px;align-items:flex-start}
+ul.f li::before{content:"";flex:none;width:22px;height:22px;margin-top:2px;border-radius:50%;background:var(--soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230f6b5a' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5L19 7'/%3E%3C/svg%3E") center/14px no-repeat}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 2px 10px rgba(0,0,0,.05)}
+.price{font-size:2.2rem;font-weight:800;margin:0}
+.price small{font-size:1rem;font-weight:600;color:var(--muted)}
+.sub{color:var(--muted);font-size:.9rem;margin:2px 0 16px}
+label{display:grid;gap:4px;font-size:.82rem;font-weight:600;color:var(--muted);margin:0 0 12px}
+input[type=text],input[type=email]{font:inherit;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink);width:100%}
+label.chk{display:flex;gap:8px;align-items:flex-start;font-weight:500;color:var(--ink);font-size:.88rem}
+label.chk input{margin-top:3px}
+a{color:var(--accent)}
+button{font:inherit;font-weight:700;width:100%;padding:14px;border-radius:12px;border:0;background:var(--accent);color:#fff;cursor:pointer;font-size:1.05rem}
+button:disabled{opacity:.6}
+.msg{padding:10px 12px;border-radius:10px;margin:10px 0 0;font-size:.95rem}
+.msg.err{background:var(--errbg);color:var(--err)}
+.msg.ok{background:var(--soft)}
+.pw{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:1.25rem;font-weight:700;user-select:all;background:var(--bg);padding:4px 10px;border-radius:8px;display:inline-block;margin:4px 0}
+h2{font-size:1.35rem;margin:34px 0 12px}
+.steps{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:760px){.steps{grid-template-columns:1fr}}
+.steps ol{margin:0;padding-left:20px;display:grid;gap:6px}
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+.how .card h3{margin:0 0 6px;font-size:1.02rem}
+.how .card p{margin:0;color:var(--muted);font-size:.95rem}
+footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);font-size:.88rem;color:var(--muted);display:flex;flex-wrap:wrap;gap:8px 18px}
+footer a{color:var(--muted)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <header><img src="logo.svg" alt=""><b>Inhalto Kassenbon-App</b><a href="./">Anmelden</a></header>
+
+  <div class="hero">
+    <div>
+      <h1>Kassenbons fotografieren. Den Rest macht die App.</h1>
+      <p class="lead">Für kleine Betriebe, Gastronomie und Hotels: Bons scannen, automatisch auslesen lassen und fertig sortiert für Kassenbuch, Steuerberater und DATEV exportieren.</p>
+      <ul class="f">
+        <li>Scanner für viele Bons hintereinander, auch digitale Bons (Lidl Plus, Penny) als Screenshot oder PDF</li>
+        <li>Liest Datum, Betrag, Steuersätze, Zahlart und Artikel. Handschriftliche Vermerke wie „Bar“ oder „Privat“ werden erkannt</li>
+        <li>Bar und Karte getrennt, Privatentnahmen und Einlagen erkannt, Konten nach SKR 04</li>
+        <li>Kassenbuch-Liste, Kontierung für den Steuerberater (PDF, Excel, CSV) und Einzelbelege für den DATEV-Posteingang</li>
+        <li>Läuft im Browser auf iPhone, Android und PC. Mehrere Personen im Team</li>
+      </ul>
+    </div>
+
+    <div class="card" id="kaufCard">
+      <form id="fKauf">
+        <p class="price">99 € <small>pro Jahr</small></p>
+        <p class="sub">zzgl. 19 % MwSt. (117,81 € brutto) · jährliche Zahlung, jederzeit zum Ende des Jahres kündbar</p>
+        <label>Firma<input type="text" name="firma" required maxlength="120" autocomplete="organization"></label>
+        <label>Dein Name<input type="text" name="name" maxlength="80" autocomplete="name"></label>
+        <label>E-Mail (wird dein Login)<input type="email" name="email" required autocomplete="email" inputmode="email" autocapitalize="none"></label>
+        <label class="chk"><input type="checkbox" name="agb" required> <span>Ich habe die <a href="agb.html" target="_blank">AGB</a> und die <a href="datenschutz.html" target="_blank">Datenschutzhinweise</a> gelesen und bin einverstanden. Das Angebot richtet sich nur an Unternehmer.</span></label>
+        <button type="submit">Weiter zur Bezahlung</button>
+        <p class="msg err" id="mKauf" hidden></p>
+        <p class="sub" style="margin:10px 0 0">Sichere Bezahlung über Stripe (Karte, SEPA-Lastschrift u. a.). Die Rechnung kommt per E-Mail.</p>
+      </form>
+      <div id="fertig" hidden>
+        <p class="price" style="font-size:1.6rem">Danke!</p>
+        <div id="fertigTxt"><p>Dein Zugang wird angelegt …</p></div>
+      </div>
+    </div>
+  </div>
+
+  <h2>So funktioniert’s</h2>
+  <div class="how">
+    <div class="card"><h3>1. Bons scannen</h3><p>Mit dem Scanner in der App, dem iPhone-Kurzbefehl oder als PDF. Viele Bons in einem Rutsch.</p></div>
+    <div class="card"><h3>2. Kurz prüfen</h3><p>Die App liest alles aus. Unsichere Werte sind markiert, du bestätigst mit einem Tipp.</p></div>
+    <div class="card"><h3>3. Monat exportieren</h3><p>Ein Klick: Kassenbuch-Liste, Kontierung und alle Belege als ZIP für Steuerberater und DATEV.</p></div>
+  </div>
+
+  <h2 id="handy">So kommt die App aufs Handy</h2>
+  <p class="lead" style="font-size:1rem">Ein App Store ist nicht nötig. Die App läuft im Browser und lässt sich wie eine normale App auf den Home-Bildschirm legen.</p>
+  <div class="steps">
+    <div class="card"><h3 style="margin:0 0 8px">iPhone / iPad</h3><ol>
+      <li><b>kassenbon.inhalto.de</b> in <b>Safari</b> öffnen und anmelden.</li>
+      <li>Unten auf das Teilen-Symbol tippen (Quadrat mit Pfeil nach oben).</li>
+      <li><b>„Zum Home-Bildschirm“</b> wählen, dann <b>„Hinzufügen“</b>.</li>
+      <li>Fertig: Die App liegt mit grünem Symbol auf dem Home-Bildschirm.</li></ol></div>
+    <div class="card"><h3 style="margin:0 0 8px">Android</h3><ol>
+      <li><b>kassenbon.inhalto.de</b> in <b>Chrome</b> öffnen und anmelden.</li>
+      <li>Oben rechts auf die drei Punkte tippen.</li>
+      <li><b>„Zum Startbildschirm hinzufügen“</b> bzw. <b>„App installieren“</b> wählen.</li>
+      <li>Fertig: Die App startet ab jetzt wie eine normale App.</li></ol></div>
+  </div>
+
+  <footer>
+    <span>Anbieter: optimum24 Haase &amp; Haase GbR</span>
+    <a href="impressum.html">Impressum</a>
+    <a href="datenschutz.html">Datenschutz</a>
+    <a href="agb.html">AGB</a>
+    <a href="avv.html">Auftragsverarbeitung (AVV)</a>
+  </footer>
+</main>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const q = new URLSearchParams(location.search);
+
+$("#fKauf").addEventListener("submit", async ev => {
+  ev.preventDefault(); const f = ev.target, m = $("#mKauf"), btn = f.querySelector("button"); m.hidden = true; btn.disabled = true;
+  try {
+    const r = await fetch("/api/kauf/checkout", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ firma: f.firma.value, name: f.name.value, email: f.email.value, agb: f.agb.checked }) });
+    const b = await r.json().catch(() => ({}));
+    if (!r.ok || !b.url) throw new Error(b.error || "Das hat nicht geklappt. Bitte später noch einmal versuchen.");
+    location.href = b.url;
+  } catch (e) { m.textContent = e.message; m.hidden = false; btn.disabled = false; }
+});
+
+if (!q.get("fertig")) fetch("/api/kauf/info").then(r => r.json()).then(b => { if (!b.bereit) {
+  $("#fKauf").innerHTML = `<p class="price">99 € <small>pro Jahr</small></p><p class="sub">zzgl. 19 % MwSt. (117,81 € brutto)</p>
+  <p class="msg ok">Der Online-Kauf startet in Kürze. Wer die App schon jetzt nutzen möchte, schreibt einfach an <a href="mailto:info@inhalto.de">info@inhalto.de</a>.</p>`; } }).catch(() => {});
+if (q.get("abgebrochen")) { const m = $("#mKauf"); m.textContent = "Die Bezahlung wurde abgebrochen. Es wurde nichts berechnet."; m.hidden = false; }
+
+const sid = q.get("fertig");
+if (sid) {
+  $("#fKauf").hidden = true; $("#fertig").hidden = false;
+  let versuch = 0;
+  const holen = async () => {
+    try {
+      const r = await fetch("/api/kauf/status?session_id=" + encodeURIComponent(sid));
+      const b = await r.json().catch(() => ({}));
+      if (b.bereit && b.passwort) {
+        $("#fertigTxt").innerHTML = `<p>Dein Zugang ist fertig und du bist schon angemeldet.</p>
+          <p>Login: <b>${esc(b.email)}</b><br>Startpasswort: <span class="pw">${esc(b.passwort)}</span></p>
+          <p class="msg err" style="margin:6px 0 12px">Bitte notiere das Passwort jetzt. Es wird nur einmal angezeigt. Ändern kannst du es in der App unter „Konto“.</p>
+          <button type="button" onclick="location.href='./'">Zur App</button>
+          <p class="sub" style="margin:12px 0 0">Tipp: Lege die App gleich auf deinen <a href="#handy">Home-Bildschirm</a>.</p>`;
+        history.replaceState(null, "", "kaufen.html");
+        return;
+      }
+      if (b.bereit) { $("#fertigTxt").innerHTML = `<p>Dein Zugang für <b>${esc(b.email)}</b> ist eingerichtet. Das Startpasswort wurde bereits angezeigt.</p><button type="button" onclick="location.href='./'">Zur Anmeldung</button>`; return; }
+    } catch (e) {}
+    if (++versuch < 20) setTimeout(holen, 2000);
+    else $("#fertigTxt").innerHTML = `<p>Die Zahlung ist eingegangen, der Zugang braucht aber noch einen Moment. Bitte lade die Seite in ein paar Minuten neu oder melde dich beim Anbieter.</p>`;
+  };
+  holen();
+}
+</script>
+</body>
+</html>

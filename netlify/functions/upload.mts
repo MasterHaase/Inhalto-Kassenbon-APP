@@ -4,7 +4,7 @@ import type { Config, Context } from "@netlify/functions";
 import { getStore } from "@netlify/blobs";
 import { getDatabase } from "@netlify/database";
 import { randomBytes } from "node:crypto";
-import { userFromToken, readSession, json, unauthorized } from "../lib/auth.mts";
+import { userFromToken, readSession, json, unauthorized, gesperrt } from "../lib/auth.mts";
 
 const TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/heic": "heic", "image/webp": "webp", "application/pdf": "pdf" };
 const MAX = 4_200_000;
@@ -20,8 +20,10 @@ function sniff(b: Uint8Array): string | null {
 
 export default async (req: Request, context: Context) => {
   if (req.method !== "POST") return json({ error: "Bitte per POST senden." }, 405);
-  const user = (await userFromToken(req)) || readSession(context);
-  if (!user) return unauthorized();
+  const who = (await userFromToken(req)) || (await readSession(context));
+  if (!who) return unauthorized();
+  if (who.gesperrt) return gesperrt();
+  const user = who.uid;
   const buf = new Uint8Array(await req.arrayBuffer());
   if (!buf.byteLength) return json({ error: "Keine Datei empfangen." }, 400);
   if (buf.byteLength > MAX) return json({ error: "Datei zu groß (max. 4 MB). Bitte im Kurzbefehl die Bildgröße verkleinern." }, 413);
@@ -31,11 +33,11 @@ export default async (req: Request, context: Context) => {
   const id = randomBytes(16).toString("hex");
   await getStore({ name: "files", consistency: "strong" }).set(id, buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer);
   const db = getDatabase();
-  await db.sql`INSERT INTO files (id, type, size, parts, complete, created_by) VALUES (${id}, ${type}, ${buf.byteLength}, 1, TRUE, ${user})`;
+  await db.sql`INSERT INTO files (id, type, size, parts, complete, created_by, tenant_id) VALUES (${id}, ${type}, ${buf.byteLength}, 1, TRUE, ${user}, ${who.tenant})`;
   const name = (new URL(req.url).searchParams.get("name") || `Kurzbefehl.${TYPES[type]}`).replace(/[^\w.\- äöüÄÖÜß]/g, "").slice(0, 80);
-  const doc = { fileId: id, type, name, von: user, erstellt: Date.now() };
+  const doc = { fileId: id, type, name, von: who.name, erstellt: Date.now() };
   const docId = randomBytes(10).toString("hex");
-  await db.sql`INSERT INTO docs (col, id, data, updated_by) VALUES ('eingang', ${docId}, ${JSON.stringify(doc)}::jsonb, ${user})`;
+  await db.sql`INSERT INTO docs (tenant_id, col, id, data, updated_by) VALUES (${who.tenant}, 'eingang', ${docId}, ${JSON.stringify(doc)}::jsonb, ${user})`;
   return json({ ok: true, nachricht: "Beleg ist angekommen. Er wird beim Öffnen der App ausgelesen." });
 };
 
