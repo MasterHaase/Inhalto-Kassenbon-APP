@@ -4,47 +4,17 @@
 // DELETE /api/kassenbuch/loeschen/:id      Verbindung löschen (nur Inhaber)
 // POST   /api/kassenbuch/test/:id          Testnachricht senden
 // POST   /api/kassenbuch/senden/:id        Kassenbuch-Buchungen eines Monats senden (Daten kommen aus der App)
+// POST   /api/kassenbuch/modus/:id         manuell | täglich um Uhrzeit (nur Inhaber)
+// POST   /api/kassenbuch/stand             aktueller Kassenbuch-Stand aus der App (für das tägliche Senden)
 // Format der Daten: "inhalto.kassenbuch.v1" (JSON, siehe unten)
 import type { Config, Context } from "@netlify/functions";
-import { lookup } from "node:dns/promises";
-import { isIP } from "node:net";
 import { dbx } from "../lib/db.mts";
 import { readSession, json, unauthorized, forbidden, sameOrigin, gesperrt, newId } from "../lib/auth.mts";
-import { seal, unseal } from "../lib/geheim.mts";
+import { seal } from "../lib/geheim.mts";
+import { zielPruefen, senden, buchungHash } from "../lib/kassenbuch.mts";
 
 export const TYPEN: Record<string, string> = { webhook: "Eigene Schnittstelle (JSON per HTTPS)" };
 const AUTH = new Set(["keine", "bearer", "header", "basic"]);
-
-// Nur öffentliche HTTPS-Ziele (keine internen Adressen)
-function privat(ip: string): boolean {
-  if (isIP(ip) === 6) { const x = ip.toLowerCase(); if (x === "::1" || x === "::" || x.startsWith("fc") || x.startsWith("fd") || x.startsWith("fe80")) return true; const m = x.match(/::ffff:(\d+\.\d+\.\d+\.\d+)$/); return m ? privat(m[1]) : false; }
-  const [a, b] = ip.split(".").map(Number);
-  return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
-}
-async function zielPruefen(url: string): Promise<string | null> {
-  let u: URL; try { u = new URL(url); } catch { return "Die Adresse ist ungültig."; }
-  if (u.protocol !== "https:") return "Die Adresse muss mit https:// beginnen.";
-  if (u.username || u.password) return "Zugangsdaten bitte nicht in die Adresse schreiben, sondern unten bei Anmeldung.";
-  if (u.port && u.port !== "443") return "Nur der Standard-Port 443 ist erlaubt.";
-  try { const ips = await lookup(u.hostname, { all: true }); if (!ips.length || ips.some(x => privat(x.address))) return "Diese Adresse ist nicht erlaubt (interne Adresse)."; }
-  catch { return "Der Server der Adresse wurde nicht gefunden."; }
-  return null;
-}
-
-async function senden(v: any, body: unknown): Promise<{ ok: boolean; status: string }> {
-  const fehler = await zielPruefen(v.url); if (fehler) return { ok: false, status: fehler };
-  const h: Record<string, string> = { "content-type": "application/json", "user-agent": "Inhalto-Kassenbon-App/1" };
-  const geheim = v.secret_enc ? unseal(v.secret_enc) || "" : "";
-  if (v.auth_art === "bearer") h.authorization = "Bearer " + geheim;
-  else if (v.auth_art === "header" && v.auth_name) h[v.auth_name] = geheim;
-  else if (v.auth_art === "basic") h.authorization = "Basic " + Buffer.from(`${v.auth_name || ""}:${geheim}`).toString("base64");
-  try {
-    const r = await fetch(v.url, { method: "POST", headers: h, body: JSON.stringify(body), redirect: "manual", signal: AbortSignal.timeout(15000) });
-    const t = (await r.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 200);
-    if (r.status >= 300 && r.status < 400) return { ok: false, status: `Umleitung (${r.status}) wird nicht befolgt. Bitte die endgültige Adresse eintragen.` };
-    return { ok: r.ok, status: `${r.status}${t ? ": " + t : ""}` };
-  } catch (e: any) { return { ok: false, status: e?.name === "TimeoutError" ? "Keine Antwort innerhalb von 15 Sekunden." : "Verbindung fehlgeschlagen: " + (e?.message || "") }; }
-}
 
 export default async (req: Request, context: Context) => {
   if (!sameOrigin(req)) return json({ error: "Nicht erlaubt." }, 403);
@@ -58,7 +28,7 @@ export default async (req: Request, context: Context) => {
       db.sql`UPDATE kassenbuch_api SET zuletzt = NOW(), letzter_status = ${(ok ? "OK " : "Fehler ") + status.slice(0, 200)} WHERE id = ${v.id}`]);
 
   if (aktion === "liste" && req.method === "GET") {
-    const rows = await db.sql`SELECT id, name, typ, url, auth_art, auth_name, secret_ende, aktiv, zuletzt, letzter_status FROM kassenbuch_api WHERE tenant_id = ${who.tenant} ORDER BY created_at`;
+    const rows = await db.sql`SELECT id, name, typ, url, auth_art, auth_name, secret_ende, aktiv, zuletzt, letzter_status, modus, stunde, auto_zuletzt FROM kassenbuch_api WHERE tenant_id = ${who.tenant} ORDER BY created_at`;
     return json({ verbindungen: rows, typen: TYPEN, darfAendern: who.role === "inhaber" });
   }
 
@@ -104,7 +74,34 @@ export default async (req: Request, context: Context) => {
     if (JSON.stringify(daten).length > 3_000_000) return json({ error: "Zu viele Daten auf einmal." }, 413);
     const r = await senden(v, daten);
     await log("senden", v, r.ok, r.status, monat, buchungen.length);
+    if (r.ok) { const map = { ...(v.gesendet || {}) }; for (const x of buchungen) if (x?.id) map[x.id] = buchungHash({ ...x, monat }); await db.sql`UPDATE kassenbuch_api SET gesendet = ${JSON.stringify(map)}::jsonb WHERE id = ${v.id}`; }
     return json({ ok: r.ok, status: r.status, anzahl: buchungen.length }, r.ok ? 200 : 502);
+  }
+
+  // Täglich automatisch oder nur von Hand senden (nur Inhaber)
+  if (aktion === "modus" && req.method === "POST") {
+    if (who.role !== "inhaber") return forbidden();
+    const v = await meine(); if (!v) return json({ error: "Nicht gefunden." }, 404);
+    let b: any = {}; try { b = await req.json(); } catch {}
+    const modus = b.modus === "taeglich" ? "taeglich" : "manuell", stunde = Math.min(23, Math.max(0, Number(b.stunde) || 0));
+    await db.sql`UPDATE kassenbuch_api SET modus = ${modus}, stunde = ${stunde} WHERE id = ${v.id}`;
+    return json({ ok: true, modus, stunde });
+  }
+
+  // Aktueller Kassenbuch-Stand aus der App (für das automatische Senden)
+  if (aktion === "stand" && req.method === "POST") {
+    const auto = Number((await db.sql`SELECT COUNT(*) AS n FROM kassenbuch_api WHERE tenant_id = ${who.tenant} AND aktiv AND modus = 'taeglich'`)[0].n);
+    if (!auto) return json({ ok: true, noetig: false });
+    let b: any = {}; try { b = await req.json(); } catch {}
+    const monate = b.monate && typeof b.monate === "object" ? Object.entries(b.monate).slice(0, 3) : [];
+    for (const [m, d] of monate as any[]) {
+      if (!/^\d{4}-\d{2}$/.test(m) || !Array.isArray(d?.buchungen)) continue;
+      const daten = JSON.stringify({ buchungen: d.buchungen.slice(0, 3000), summen: d.summen || null, gegenkonto: d.gegenkonto || null });
+      if (daten.length > 3_000_000) continue;
+      await db.sql`INSERT INTO kassenbuch_stand (tenant_id, monat, daten, updated_at) VALUES (${who.tenant}, ${m}, ${daten}::jsonb, NOW())
+        ON CONFLICT (tenant_id, monat) DO UPDATE SET daten = EXCLUDED.daten, updated_at = NOW()`;
+    }
+    return json({ ok: true, noetig: true });
   }
 
   return json({ error: "Unbekannte Aktion." }, 404);

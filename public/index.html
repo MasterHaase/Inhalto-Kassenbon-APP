@@ -1946,8 +1946,8 @@ const kaMsg=(t)=>{ const m=$("#kaMsg"); m.textContent=t; m.hidden=!t; };
 function kaAuthSicht(){ const a=$("#kaAuth").value; $("#kaAuthNameBox").hidden=!(a==="header"||a==="basic"); $("#kaGeheimBox").hidden=a==="keine";
   $("#kaAuthNameLbl").textContent=a==="basic"?"Benutzer":"Header-Name"; $("#kaAuthName").placeholder=a==="basic"?"":"X-API-Key"; $("#kaGeheimLbl").textContent=a==="basic"?"Passwort":"Schlüssel"; }
 $("#kaAuth").onchange=kaAuthSicht;
-function kaBuchungen(){ const kb=kbList(numbered()); const {tot}=kbRows(kb); const out=[];
-  for (const b of kb) for (const z of kbZeilen(b)) out.push({datum:b.datum||null, belegNr:b.nr||null, bonNr:b.belegnummer||null, haendler:b.haendler||"", art:z.art, text:z.kat||"", konto:z.konto||null, gegenkonto:z.gegen||null, betrag:z.brutto, zahlart:b.zahlart||null, belegId:b.id,
+function kaBuchungen(nurGeprueft=false){ const kb=kbList(numbered()).filter(b=>!nurGeprueft || !needsCheck(b)); const {tot}=kbRows(kb); const out=[];
+  for (const b of kb) for (const z of kbZeilen(b)) out.push({id:`${b.id}|${curM}|${z.art}`, datum:b.datum||null, belegNr:b.nr||null, bonNr:b.belegnummer||null, haendler:b.haendler||"", art:z.art, text:z.kat||"", konto:z.konto||null, gegenkonto:z.gegen||null, betrag:z.brutto, zahlart:b.zahlart||null, belegId:b.id,
     kontierung:kontRows(b).map(r=>({konto:r.konto||null, satz:r.satz??null, betrag:r.brutto, kategorie:r.kat||""}))});
   return {buchungen:out, summen:{ausgaben:r2e(tot.aus), privatentnahmen:r2e(tot.ent), einlagen:r2e(tot.ein)}, gegenkonto:kto(datevCfg.vkKasse||datevCfg.kasse)||null}; }
 async function kaLaden(){ const l=$("#kaListe"); l.textContent="Wird geladen …";
@@ -1959,6 +1959,8 @@ async function kaLaden(){ const l=$("#kaListe"); l.textContent="Wird geladen …
   l.innerHTML = v.length ? v.map(x=>`<div class="card" style="padding:10px;margin:8px 0;border:1px solid var(--line,#ddd);border-radius:10px">
     <b>${kaEsc(x.name)}</b> <span class="hint">${kaEsc(x.url)}${x.secret_ende?` · Schlüssel …${kaEsc(x.secret_ende)}`:""}</span>
     ${x.letzter_status?`<div class="hint" style="margin:4px 0 0">Zuletzt: ${kaEsc(x.letzter_status)}</div>`:""}
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px">${kaDaten.darfAendern?`<select data-kamodus="${x.id}" style="max-width:190px"><option value="manuell" ${x.modus!=="taeglich"?"selected":""}>Nur von Hand senden</option><option value="taeglich" ${x.modus==="taeglich"?"selected":""}>Täglich automatisch</option></select><select data-kastunde="${x.id}" ${x.modus==="taeglich"?"":"hidden"}>${Array.from({length:24},(_,h)=>`<option value="${h}" ${h===(x.stunde??21)?"selected":""}>${String(h).padStart(2,"0")}:00 Uhr</option>`).join("")}</select>`:`<span class="hint">${x.modus==="taeglich"?`Täglich automatisch um ${x.stunde} Uhr`:"Nur von Hand"}</span>`}</div>
+    ${x.modus==="taeglich"?`<div class="hint" style="margin:4px 0 0">Jeden Tag um ${x.stunde} Uhr gehen alle geprüften Bar-Buchungen bis gestern hin, die noch nicht gesendet wurden oder sich geändert haben. Neue Bons zählen, sobald die App sie ausgelesen hat und sie geprüft sind.</div>`:""}
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn small" type="button" data-ka="senden" data-id="${x.id}" ${n?"":"disabled"}>${mLabel(curM)} senden (${n} Belege)</button><button class="btn small ghost" type="button" data-ka="test" data-id="${x.id}">Verbindung testen</button>${kaDaten.darfAendern?`<button class="btn small ghost" type="button" data-ka="loeschen" data-id="${x.id}">Löschen</button>`:""}</div></div>`).join("")
     : '<p class="hint">Noch keine Schnittstelle eingerichtet.</p>'; }
 $("#btnKbApi").onclick=async()=>{ kaMsg(""); $("#kaName").value=""; $("#kaUrl").value=""; $("#kaAuth").value="bearer"; $("#kaAuthName").value=""; $("#kaGeheim").value=""; kaAuthSicht(); kadlg.showModal(); await kaLaden(); };
@@ -1967,7 +1969,22 @@ $("#kaAdd").onclick=async()=>{ const b=$("#kaAdd"); b.disabled=true;
   try { const r=await fetch("/api/kassenbuch/neu",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:$("#kaName").value, typ:$("#kaTyp").value, url:$("#kaUrl").value, auth_art:$("#kaAuth").value, auth_name:$("#kaAuthName").value, geheim:$("#kaGeheim").value})});
     const j=await r.json(); if(!r.ok) throw new Error(j.error||r.status); $("#kaGeheim").value=""; $("#kaName").value=""; $("#kaUrl").value=""; kaMsg("Hinzugefügt. Drück „Verbindung testen“, um sie zu prüfen."); await kaLaden(); }
   catch(e){ kaMsg("Nicht hinzugefügt: "+(e?.message||e)); } finally { b.disabled=false; } };
-$("#kaListe").onclick=async e=>{ const btn=e.target.closest("[data-ka]"); if(!btn) return; const id=btn.dataset.id, a=btn.dataset.ka;
+$("#kaListe").onchange=async e=>{ const sel=e.target.closest("[data-kamodus],[data-kastunde]"); if(!sel) return; const id=sel.dataset.kamodus||sel.dataset.kastunde;
+  const modus=$(`[data-kamodus="${id}"]`).value, stunde=+$(`[data-kastunde="${id}"]`).value;
+  try { const r=await fetch(`/api/kassenbuch/modus/${id}`,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({modus, stunde})}); const j=await r.json(); if(!r.ok) throw new Error(j.error||r.status);
+    kaMsg(modus==="taeglich"?`Gespeichert: täglich um ${stunde} Uhr automatisch.`:"Gespeichert: nur von Hand."); if (modus==="taeglich") kaStandMerken(true); }
+  catch(err){ kaMsg("Nicht gespeichert: "+(err?.message||err)); } await kaLaden(); };
+// Für das tägliche Senden: aktuellen Kassenbuch-Stand (Vormonat + aktueller Monat, nur geprüfte Belege) am Server ablegen
+let kaStandT=null, kaStandLetzt="", kaStandNoetig=true;
+function kaStandMerken(sofort=false){ clearTimeout(kaStandT); kaStandT=setTimeout(async()=>{
+  if (!kaStandNoetig && !sofort) return; if (!Array.isArray(belege) || !belege.length) return;
+  const d=new Date(), akt=d.toISOString().slice(0,7), vd=new Date(d.getFullYear(), d.getMonth()-1, 15), vor=`${vd.getFullYear()}-${String(vd.getMonth()+1).padStart(2,"0")}`;
+  const save0=curM, monate={}; try { for (const m of [vor, akt]){ curM=m; monate[m]=kaBuchungen(true); } } catch(e){ return; } finally { curM=save0; }
+  const body=JSON.stringify({monate}); if (body===kaStandLetzt && !sofort) return;
+  try { const r=await fetch("/api/kassenbuch/stand",{method:"POST",headers:{"content-type":"application/json"},body}); if (!r.ok) return; const j=await r.json(); kaStandNoetig=!!j.noetig; kaStandLetzt=body; } catch(e){}
+}, sofort?200:15000); }
+{ const d0=derive; derive=function(){ const r=d0.apply(this, arguments); kaStandMerken(); return r; }; }
+$("#kaListe").onclick=async e=>{ if (e.target.closest("select")) return; const btn=e.target.closest("[data-ka]"); if(!btn) return; const id=btn.dataset.id, a=btn.dataset.ka;
   if (a==="loeschen" && !btn.classList.contains("armed")){ btn.classList.add("armed"); btn.textContent="Wirklich löschen?"; return; }
   btn.disabled=true; kaMsg(a==="senden"?"Wird gesendet …":a==="test"?"Wird getestet …":"");
   try { let r;
