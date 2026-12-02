@@ -335,7 +335,7 @@ dialog::backdrop{background:rgba(10,20,16,.55)}
       <button class="btn" type="button" data-ex="kontcsv">Kontierung Kassenbuch · CSV<small>Zwei CSV-Dateien: je Beleg und Summen je Konto</small></button>
       <button class="btn" type="button" data-ex="kbcsv">Kassenbuch-Liste · CSV<small>Gleiche Liste wie PDF/Excel, mit Semikolon</small></button>
       <button class="btn" type="button" data-ex="umzug">Datensicherung · alle Daten<small>Alle Belege, Karten, Einstellungen und Bilder als ZIP (für den Umzug in die Web-App)</small></button>
-      <button class="btn" type="button" data-ex="umzugein">Datensicherung einlesen<small>ZIP-Datei(en) aus der bisherigen App übernehmen</small></button><input type="file" id="inUmzug" multiple hidden>
+      <button class="btn" type="button" data-ex="umzugein">Datensicherung einlesen<small>ZIP-Datei(en) aus der bisherigen App übernehmen</small></button><button class="btn" type="button" data-ex="bildernach">Fehlende Bilder nachladen<small>Nur die Bilder aus der Datensicherungs-ZIP übernehmen, Belege bleiben unverändert</small></button><input type="file" id="inUmzug" multiple hidden>
       <button class="btn" type="button" data-ex="allemonate">Alle Monate · Kassenbuch und Kontierung<small>ZIP mit Kassenbuch-Liste und Kontierung (PDF, Excel und CSV) je Monat</small></button>
       <button class="btn" type="button" data-ex="bankpdf">Liste Bank / Karte · PDF<small>EC, Kreditkarte, Überweisung: Belege für den DATEV-Posteingang</small></button>
       <button class="btn" type="button" data-ex="bankcsv">Liste Bank / Karte · CSV<small>Gleiche Liste als CSV</small></button>
@@ -1659,7 +1659,7 @@ async function exportUmzug(st){
   st.textContent=`Datensicherung fertig: ${rawBelege.length} Belege, ${list.length-fehl.length} Dateien in ${teil} Teil(en).`+(fehl.length?` ${fehl.length} Datei(en) fehlten.`:"")+(teil>1?` Bitte alle ${teil} Teile speichern und in der neuen App einlesen (zusammen oder nacheinander).`:"");
 }
 function sniffType(b){ if (b[0]===0xff&&b[1]===0xd8) return "image/jpeg"; if (b[0]===0x89&&b[1]===0x50) return "image/png"; if (b[0]===0x25&&b[1]===0x50&&b[2]===0x44&&b[3]===0x46) return "application/pdf"; if (String.fromCharCode(...b.slice(8,12))==="WEBP") return "image/webp"; if (/ftyp(heic|heix|mif1)/.test(String.fromCharCode(...b.slice(4,12)))) return "image/heic"; if (b[0]===0x3c) return "application/xml"; return ""; }
-async function importUmzug(files, st){
+async function importUmzug(files, st, nurDateien=false){
   const zips=[], kaputt=[];
   for (const f of files){ st.textContent=`Lese ${f.name} (${(f.size/1048576).toFixed(1)} MB) …`; try { zips.push(await JSZip.loadAsync(f)); } catch(e){ kaputt.push(`„${f.name}“ (${(f.size/1048576).toFixed(1)} MB)`); } }
   if (!zips.length) throw new Error(`${kaputt.join(", ")} ist keine vollständige ZIP-Datei. Wahrscheinlich wurde der Download nicht ganz gespeichert. Bitte die Datensicherung am PC erstellen und dort einlesen.`);
@@ -1678,7 +1678,7 @@ async function importUmzug(files, st){
   });
   const stueck=async(colName, docs)=>{ for (let i=0;i<docs.length;i+=40){ const r=await fetch(`/api/db/${colName}/_import`,{method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({docs:docs.slice(i,i+40)})}); if (!r.ok) throw new Error(`${colName}: Fehler ${r.status}`); } };
   const ohneId=d=>{ const {id, ...rest}=d; return {id, data:rest}; };
-  if (daten){
+  if (daten && !nurDateien){
     st.textContent="Übernahme: Belege …";
     await stueck("belege", (daten.belege||[]).map(ohneId));
     await stueck("karten", (daten.karten||[]).map(ohneId));
@@ -1692,6 +1692,7 @@ function busyOn(title){ const b=$("#busy"); $("#busyTitle").textContent=title; $
 function busyOff(title){ if (busyObs){ busyObs.disconnect(); busyObs=null; } $("#busyTitle").textContent=title; $("#busyTxt").textContent=$("#exStatus").textContent; $("#busySpin").hidden=true; $("#busyHint").hidden=true; $("#busyBar").style.width="100%"; const ok=$("#busyOk"); ok.hidden=false; ok.onclick=()=>{ $("#busy").hidden=true; }; ok.focus(); }
 async function doExport(kind, btn){
   if (kind==="umzug"){ btn.disabled=true; busyOn("Datensicherung wird erstellt"); let ok=false; try { if (!window.JSZip) throw new Error("ZIP-Modul nicht geladen"); await exportUmzug($("#exStatus")); ok=true; } catch(e){ $("#exStatus").textContent="Datensicherung fehlgeschlagen: "+(e?.message||"unbekannter Fehler"); } finally { btn.disabled=false; busyOff(ok?"Datensicherung fertig":"Datensicherung fehlgeschlagen"); } return; }
+  if (kind==="bildernach"){ const inp=$("#inUmzug"); inp.value=""; inp.onchange=async()=>{ if (!inp.files.length) return; btn.disabled=true; const st=$("#exStatus"); busyOn("Bilder werden nachgeladen"); let ok=false; try { await importUmzug([...inp.files], st, true); ok=!/fehlgeschlagen|keine/.test(st.textContent); st.textContent=st.textContent.replace(/^Übernahme fertig: \d+ Belege, \d+ Karten, /,"Bilder nachgeladen: "); } catch(e){ st.textContent="Nachladen fehlgeschlagen: "+(e?.message||"unbekannter Fehler"); } finally { btn.disabled=false; busyOff(ok?"Bilder nachgeladen":"Nachladen mit Problemen"); } }; inp.click(); return; }
   if (kind==="umzugein"){ const inp=$("#inUmzug"); inp.value=""; inp.onchange=async()=>{ if (!inp.files.length) return; btn.disabled=true; const st=$("#exStatus"); busyOn("Daten werden übernommen"); let ok=false; try { await importUmzug([...inp.files], st); ok=!/fehlgeschlagen|keine/.test(st.textContent); } catch(e){ st.textContent="Übernahme fehlgeschlagen: "+(e?.message||"unbekannter Fehler"); } finally { btn.disabled=false; busyOff(ok?"Übernahme fertig":"Übernahme mit Problemen"); } }; inp.click(); return; }
   if (kind==="allemonate"){ btn.disabled=true; try { if (!window.JSZip) throw new Error("ZIP-Modul nicht geladen"); await exportAlleMonate($("#exStatus")); } catch(e){ $("#exStatus").textContent="Export fehlgeschlagen: "+(e?.message||"unbekannter Fehler"); } finally { btn.disabled=false; } return; }
   const alle=numbered(); const st=$("#exStatus");
