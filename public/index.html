@@ -271,7 +271,8 @@ dialog::backdrop{background:rgba(10,20,16,.55)}
     <input type="file" id="inCam" accept="image/*" capture="environment" hidden>
     <input type="file" id="inFiles" accept="image/*,application/pdf" multiple hidden>
     <label class="opt"><input type="checkbox" id="splitPdf" checked> Mehrseitige PDF: jede Seite ist ein eigener Bon (für Scanner-PDFs)</label>
-    <details class="more"><summary>Schneller scannen und Tipps</summary><p class="hint"><b>Viele Bons auf einmal (iPhone):</b> Notizen-App öffnen, Kamera-Symbol, „Dokumente scannen“. Die Kamera erkennt jeden Bon und löst automatisch aus, einfach Bon für Bon drunterlegen. Danach „Sichern“, über Teilen in „Dateien“ speichern und hier bei „Bilder / PDF wählen“ die PDF auswählen. Jede Seite wird ein eigener Beleg.</p>
+    <details class="more"><summary>Schneller scannen und Tipps</summary><p class="hint"><b>Scanner · mehrere Bons:</b> Bon auf einen dunklen Untergrund legen und das Handy ruhig darüber halten. Die App erkennt den Bon, löst von selbst aus und schneidet ihn zu. Danach einfach den nächsten Bon hinlegen. Mit „Fertig“ beenden.</p>
+    <p class="hint"><b>Alternative (iPhone):</b> Notizen-App öffnen, Kamera-Symbol, „Dokumente scannen“. Die Kamera erkennt jeden Bon und löst automatisch aus, einfach Bon für Bon drunterlegen. Danach „Sichern“, über Teilen in „Dateien“ speichern und hier bei „Bilder / PDF wählen“ die PDF auswählen. Jede Seite wird ein eigener Beleg.</p>
     <p class="hint">Bon flach auf dunklen Untergrund legen, ganz ins Bild, ohne Blitz-Spiegelung. Mehrere Belege auf einmal auswählen geht auch. Digitale Bons aus Lidl Plus oder Penny als Screenshot oder PDF speichern und über „Bilder / PDF“ hochladen. Unsichere Werte sind orange markiert.</p></details>
     <div class="queue" id="queue"></div>
   </section>
@@ -475,6 +476,7 @@ dialog::backdrop{background:rgba(10,20,16,.55)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="jsQR.min.js"></script>
+<script src="scanner.js" defer></script>
 <script>
 (() => {
 "use strict";
@@ -799,6 +801,7 @@ function germanErr(e, step){
 
 /* ---------- Verarbeitung (parallel) ---------- */
 const CONC = 4; let running = 0; const pending = [];
+window.kbEnqueue = files => enqueue(files);
 function enqueue(files){
   for (const f of files){ const q={name:f.name||"Foto", state:"wait", msg:"Wartet …", file:f}; queue.push(q); pending.push(q); }
   renderQueue(); pump();
