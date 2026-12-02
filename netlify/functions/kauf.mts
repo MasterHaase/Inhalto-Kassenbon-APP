@@ -52,7 +52,7 @@ export default async (req: Request, context: Context) => {
       consent_collection: undefined,
       success_url: `${origin(req)}/kaufen.html?fertig={CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin(req)}/kaufen.html?abgebrochen=1`,
-    }); } catch (e: any) { console.error("Stripe Checkout:", e?.message); return json({ error: "Die Bezahlseite konnte nicht geöffnet werden (Stripe: " + String(e?.message || "unbekannt").slice(0, 300) + ")" }, 502); }
+    }); } catch (e: any) { console.error("Stripe Checkout:", e?.message); return json({ error: "Die Bezahlseite konnte gerade nicht geöffnet werden. Bitte versuche es in ein paar Minuten noch einmal oder schreib uns an info@inhalto.de." }, 502); }
     return json({ url: s.url });
   }
 
