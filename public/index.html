@@ -351,6 +351,7 @@ dialog::backdrop{background:rgba(10,20,16,.55)}
     <div class="exnew" id="exMailBox" hidden><button class="btn primary" type="button" id="exMail">Als E-Mail in Outlook öffnen</button><label><input type="checkbox" id="exMailImgs" checked> Belegbilder mitschicken (verkleinert)</label><span class="hint" id="exMailTxt" style="margin:0;flex-basis:100%"></span></div>
     <p class="exinfo" id="exInfo"><span id="exInfoTxt"></span><button class="btn small ghost" type="button" id="exMarkAll">Alle als exportiert markieren</button></p>
     <button class="btn small" type="button" id="btnDatev">DATEV-Einstellungen (Kontenrahmen, Konten, Berater-Nr.)</button>
+    <button class="btn small ghost" type="button" id="btnBildPruef">Bilder prüfen</button><pre class="hint" id="bildPruef" hidden style="white-space:pre-wrap;user-select:all"></pre>
     <p class="notice">Hinweis: Diese App bereitet Belege für DATEV vor. Sie ist selbst kein GoBD-konformes Kassenbuch. Das Kassenbuch wird in der Hotelsoftware geführt. Belegnummern werden beim Export je Monat nach Datum vergeben. Nachgereichte Belege bekommen danach die nächste freie Nummer, bereits exportierte behalten ihre.</p>
   </section>
 </div>
@@ -1807,6 +1808,11 @@ render();
     }
   }, ()=>{});
 })();
+// Prüfung: fehlen Bilddateien zu Belegen?
+$("#btnBildPruef").onclick=async()=>{ const o=$("#bildPruef"); o.hidden=false; o.textContent="Wird geprüft …";
+  try { const r=await fetch("/api/files?pruefen=1"); const j=await r.json(); if(!r.ok) throw new Error(j.error||r.status);
+    o.textContent=`Belege: ${j.belege} · Bildverweise: ${j.verweise}\nOhne Datei: ${j.ohneZeile} · anderer Mandant: ${j.fremderMandant} · gelöscht: ${j.geloescht} · unvollständig: ${j.unvollstaendig}\nDB-Bilder: ${j.dbBilder} (vorhanden ${j.dbBilderVorhanden}) · sonstige: ${j.sonstigeKennung}\nStichprobe ${j.stichprobe.geprueft}: EU ${j.stichprobe.euOk}, alt ${j.stichprobe.altOk}, fehlt ${j.stichprobe.keiner}\nMandant ${j.tenant} · Dateien: ${(j.dateienJeMandant||[]).map(x=>x.tenant_id+"="+x.n).join(", ")}\nBeispiel: ${(j.beispielOhneZeile||[]).join(", ")}`;
+  } catch(e){ o.textContent="Prüfung fehlgeschlagen: "+(e?.message||e); } };
 // Kurzbefehl-Dialog
 const scdlg=$("#scdlg");
 $("#btnShortcut").onclick=()=>{ $("#scUrl").value=location.origin+"/api/upload"; $("#scTokBox").hidden=true; $("#scMsg").hidden=true; scdlg.showModal(); };
