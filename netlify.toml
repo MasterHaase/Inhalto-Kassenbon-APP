@@ -2,11 +2,7 @@
   publish = "public"
   command = "echo 'keine Build-Schritte'"
 
-# Bilder und PDFs der Belege (wie in der bisherigen App unter /_blob/<id>)
-[[redirects]]
-  from = "/_blob/:id"
-  to = "/api/files/:id"
-  status = 200
+# Bilder und PDFs der Belege (/_blob/<id>) liefert die Funktion files direkt (eigener Pfad in deren config)
 
 [[headers]]
   for = "/*"

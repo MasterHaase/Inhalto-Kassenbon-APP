@@ -109,4 +109,4 @@ export default async (req: Request, context: Context) => {
   return json({ error: "Methode nicht erlaubt." }, 405);
 };
 
-export const config: Config = { path: ["/api/files", "/api/files/:id", "/api/files/:id/part/:n"] };
+export const config: Config = { path: ["/api/files", "/api/files/:id", "/api/files/:id/part/:n", "/_blob/:id"] };
