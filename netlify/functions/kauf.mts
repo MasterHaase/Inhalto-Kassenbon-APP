@@ -34,6 +34,8 @@ export default async (req: Request, context: Context) => {
       customer_email: email,
       billing_address_collection: "required",
       tax_id_collection: { enabled: "true" },
+      // Ohne eigenen Steuersatz rechnet Stripe Tax die Umsatzsteuer automatisch (inkl. Reverse Charge bei EU-Firmen mit USt-IdNr.)
+      automatic_tax: tax ? undefined : { enabled: "true" },
       allow_promotion_codes: "true",
       locale: "de",
       metadata: { firma, name, email },
