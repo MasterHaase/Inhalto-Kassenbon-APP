@@ -29,9 +29,17 @@ export default async (req: Request, context: Context) => {
     if ((await db.sql`SELECT 1 FROM users WHERE email = ${email}`).length) return json({ error: "Diese E-Mail-Adresse hat schon einen Zugang. Bitte melde dich an." }, 409);
     const tax = Netlify.env.get("STRIPE_TAX_RATE");
     let s: any;
-    try { s = await stripe("POST", "checkout/sessions", {
+    try {
+      // Falls statt der Preis-ID (price_…) die Produkt-ID (prod_…) hinterlegt ist: Standardpreis des Produkts nehmen
+      let preis = String(Netlify.env.get("STRIPE_PRICE_ID") || "").trim();
+      if (preis.startsWith("prod_")) {
+        const p = await stripe("GET", `products/${preis}`);
+        preis = typeof p.default_price === "string" ? p.default_price : p.default_price?.id || "";
+        if (!preis) throw new Error("Das Produkt hat keinen Standardpreis.");
+      }
+      s = await stripe("POST", "checkout/sessions", {
       mode: "subscription",
-      line_items: [{ price: Netlify.env.get("STRIPE_PRICE_ID"), quantity: 1, tax_rates: tax ? [tax] : undefined }],
+      line_items: [{ price: preis, quantity: 1, tax_rates: tax ? [tax] : undefined }],
       customer_email: email,
       billing_address_collection: "required",
       tax_id_collection: { enabled: "true" },
