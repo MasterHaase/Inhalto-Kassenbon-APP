@@ -38,6 +38,15 @@
     const b = document.createElement("button"); b.className = "btn primary"; b.type = "button"; b.id = "btnScan";
     b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M8 12h8"/></svg>Scanner · mehrere Bons`;
     b.style.gridColumn = "1 / -1"; b.onclick = start; btns.prepend(b);
+    // iPhone/iPad: Apples eigener Dokumentenscanner über den Kurzbefehl „Bons scannen“ (deutlich besser als jede Web-Kamera)
+    if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) {
+      const a = document.createElement("a"); a.className = "btn primary"; a.id = "btnIosScan";
+      a.href = "shortcuts://run-shortcut?name=" + encodeURIComponent("Bons scannen");
+      a.innerHTML = b.innerHTML.replace("Scanner · mehrere Bons", "iPhone-Scanner");
+      a.style.gridColumn = "1 / -1"; a.title = "Startet den Kurzbefehl „Bons scannen“ mit dem Dokumentenscanner des iPhones";
+      b.className = "btn"; b.innerHTML = b.innerHTML.replace("Scanner · mehrere Bons", "Scanner in der App");
+      btns.prepend(a);
+    }
   }
 
   let stream = null, timer = null, auto = true, n = 0, busy = false;

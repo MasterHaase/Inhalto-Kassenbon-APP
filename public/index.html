@@ -80,6 +80,7 @@ header.top{display:flex;align-items:center;justify-content:space-between;gap:12p
 .qhead{font-weight:700;font-size:.9rem;color:var(--accent)}
 .qbar{height:6px;border-radius:3px;background:var(--line,#ddd);margin-top:6px;overflow:hidden}.qbar i{display:block;height:100%;background:var(--accent)}
 .qact{display:flex;gap:8px;width:100%;justify-content:flex-end}
+a.btn{text-decoration:none}
 .btn.small{min-height:36px;padding:6px 12px;font-size:.88rem}
 .btn.ghost{border-color:transparent;color:var(--muted)}
 .qitem .st{color:var(--muted)}
@@ -128,7 +129,8 @@ header.top{display:flex;align-items:center;justify-content:space-between;gap:12p
 .posrow select{grid-column:1/-1;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--bg)}
 .katgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 @media (max-width:480px){.katgrid{grid-template-columns:1fr}}
-.hright{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.hright{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px}
+@media (max-width:560px){.hright{width:100%;justify-content:flex-start;gap:6px}.hright .btn.small{padding:6px 9px;font-size:.8rem;min-height:34px}.hright .btn.small svg{display:none}.hright .store{order:9;flex-basis:100%}.hright .store:empty{display:none}}
 .viewseg{display:grid;grid-template-columns:1fr 1fr;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px}
 .viewseg button{border:0;background:transparent;border-radius:9px;padding:10px;font-weight:700;color:var(--muted)}
 .viewseg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
@@ -457,6 +459,7 @@ dialog::backdrop{background:rgba(10,20,16,.55)}
           <li>Darin <b>„Inhalt von URL abrufen“</b>: URL = die Adresse oben. Auf den Pfeil tippen: Methode <b>POST</b>, Header <b>Authorization</b> mit Wert <b>Bearer</b>, Leerzeichen, dann deinen Schlüssel einfügen. Anfragetext <b>Datei</b> und als Datei „Wiederholungsobjekt“ wählen.</li>
           <li>Nach „Ende Wiederholen“ die Aktion <b>„Mitteilung anzeigen“</b> mit „Beleg ist angekommen“ einfügen. Fertig.</li>
         </ol>
+        <p class="hint"><b>Zweiter Kurzbefehl „Bons scannen“ (Apples Dokumentenscanner):</b> Neuen Kurzbefehl mit genau diesem Namen anlegen. Aktionen: <b>„Dokument scannen“</b> → <b>„Wiederholen mit jedem Objekt“</b> in „Gescanntes Dokument“ → darin <b>„Bild konvertieren“</b> (Wiederholungsobjekt, JPEG) und <b>„Inhalt von URL abrufen“</b> wie oben, nur bei „Datei“ das „Konvertierte Bild“ wählen. Danach startet der Knopf „iPhone-Scanner“ in der App diesen Kurzbefehl, jeder gescannte Bon wird ein eigener Beleg.</p>
         <p class="hint"><b>Lidl Plus:</b> Kassenbon öffnen, auf Teilen tippen und „An Kassenbon-App“ wählen. Gibt es dort kein Teilen, einen Screenshot machen, unten links antippen, Teilen, „An Kassenbon-App“. Lange Bons als „Ganze Seite“ oder in zwei Screenshots. <b>Penny / REWE:</b> eBon öffnen, Teilen, „An Kassenbon-App“. eBons, die per Mail kommen: PDF in der Mail lange drücken, Teilen.</p>
         <p class="hint">Die Bons erscheinen beim nächsten Öffnen der App und werden ausgelesen. Ist die App offen, kommen sie nach wenigen Sekunden. Pro Datei höchstens 5 MB.</p>
       </details>
