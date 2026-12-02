@@ -57,7 +57,8 @@ export default async (req: Request, context: Context) => {
   const doc = { fileId: id, type, name, von: who.name, erstellt: Date.now(), bytes: buf.byteLength, ...masse(buf, type) };
   const docId = randomBytes(10).toString("hex");
   await db.sql`INSERT INTO docs (tenant_id, col, id, data, updated_by) VALUES (${who.tenant}, 'eingang', ${docId}, ${JSON.stringify(doc)}::jsonb, ${user})`;
-  return json({ ok: true, nachricht: "Beleg ist angekommen. Er wird beim Öffnen der App ausgelesen." });
+  const m = masse(buf, type), fmt = `${TYPES[type].toUpperCase()}${m.w ? `, ${m.w}×${m.h}` : ""}, ${(buf.byteLength / 1048576).toFixed(1)} MB`;
+  return json({ ok: true, nachricht: `Beleg ist angekommen (${fmt}). Er wird beim Öffnen der App ausgelesen.`, format: fmt });
 };
 
 export const config: Config = { path: "/api/upload", rateLimit: { windowLimit: 60, windowSize: 60, aggregateBy: ["ip", "domain"] } };
