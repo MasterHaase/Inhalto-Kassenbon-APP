@@ -46,7 +46,9 @@ button.danger{color:var(--warn)}
   <section id="secIch">
     <h2>Angemeldet</h2>
     <p id="ichTxt" class="muted">Wird geladen …</p>
-    <button type="button" id="btnLogout">Abmelden</button>
+    <p id="aboTxt" class="muted" hidden></p>
+    <div class="acts"><button type="button" id="btnAbo" hidden>Abo und Rechnungen</button><button type="button" id="btnLogout">Abmelden</button></div>
+    <p class="msg err" id="mAbo" hidden></p>
   </section>
 
   <section id="secPw" hidden>
@@ -127,6 +129,8 @@ async function start() {
 async function team() {
   const t = await api("/api/konto/team");
   const inh = t.rolle === "inhaber";
+  if (t.bezahlt_bis) { $("#aboTxt").hidden = false; $("#aboTxt").textContent = "Bezahlt bis " + fmtD(t.bezahlt_bis) + (t.abo ? " · verlängert sich automatisch, solange das Abo läuft" : ""); }
+  $("#btnAbo").hidden = !(inh && t.abo);
   $("#fTeam").hidden = !inh;
   $("#teamBody").innerHTML = t.benutzer.length ? t.benutzer.map(u => `<tr>
     <td>${esc(u.name || "–")}</td><td>${esc(u.email)}</td>
@@ -197,6 +201,7 @@ $("#fKunde").addEventListener("submit", async e => {
 $("#btnLogout").addEventListener("click", async () => { await fetch("/api/session/logout", { method: "POST" }); location.href = "./"; });
 
 start().catch(err => { $("#ichTxt").textContent = err.message; });
+$("#btnAbo").onclick = async () => { try { const r = await api("/api/kauf/portal", { method: "POST", body: "{}" }); location.href = r.url; } catch (e) { msg($("#mAbo"), e.message, true); } };
 </script>
 </body>
 </html>

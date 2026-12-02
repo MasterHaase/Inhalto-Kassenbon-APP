@@ -139,7 +139,8 @@
         <label>E-Mail oder Name<input name="name" autocomplete="username" autocapitalize="none" inputmode="email" required></label>
         <label>Passwort<input name="password" type="password" autocomplete="current-password" required></label>
         <p class="kbl-err" hidden></p>
-        <button type="submit">Anmelden</button></form>`;
+        <button type="submit">Anmelden</button>
+        <p class="kbl-buy">Noch keinen Zugang? <a href="kaufen.html">App kaufen</a></p></form>`;
       document.body.append(el);
       el.querySelector("form").addEventListener("submit", async ev => {
         ev.preventDefault(); const f = ev.target; const err = el.querySelector(".kbl-err"); err.hidden = true;

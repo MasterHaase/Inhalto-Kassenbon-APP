@@ -25,7 +25,8 @@ export default async (req: Request, context: Context) => {
   if (bereich === "team") {
     if (req.method === "GET" && !id) {
       const rows = await db.sql`SELECT id, email, name, role, disabled, created_at, last_login FROM users WHERE tenant_id = ${who.tenant} ORDER BY created_at`;
-      return json({ firma: who.tenantName, ich: who.uid, rolle: who.role, benutzer: rows });
+      const t = (await db.sql`SELECT status, bezahlt_bis, stripe_customer FROM tenants WHERE id = ${who.tenant}`)[0];
+      return json({ firma: who.tenantName, ich: who.uid, rolle: who.role, benutzer: rows, abo: !!t?.stripe_customer, bezahlt_bis: t?.bezahlt_bis || null });
     }
     if (who.role !== "inhaber") return forbidden();
     if (req.method === "POST" && !id) {
