@@ -11,7 +11,7 @@ import { dbx } from "../lib/db.mts";
 import { randomBytes, timingSafeEqual, createHash } from "node:crypto";
 import { readSession, userFromToken, json, unauthorized, sameOrigin, gesperrt, LEGACY_TENANT } from "../lib/auth.mts";
 
-const TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/heic", "application/pdf", "application/xml", "text/xml"]);
+const TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/heic", "application/pdf", "application/xml", "text/xml", "application/zip"]);
 const MAX_PART = 4_200_000;
 const MAX_PARTS = 12; // ca. 50 MB
 const partKey = (id: string, n: number) => (n === 0 ? id : `${id}/p${n}`);

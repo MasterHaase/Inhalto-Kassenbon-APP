@@ -260,7 +260,7 @@ dialog::backdrop{background:rgba(10,20,16,.55)}
     </div>
     <div class="hright"><button class="btn small" id="btnKarten" type="button">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg>Karten</button>
-      <div class="store" id="store"></div><a class="btn small ghost" id="btnKonto" href="konto.html" title="Konto, Team und Passwort">Konto</a><button class="btn small ghost" id="btnShortcut" type="button" title="iPhone-Kurzbefehl einrichten">Kurzbefehl</button><button class="btn small ghost" id="btnLogout" type="button" onclick="kbLogout()" title="Abmelden">Abmelden</button></div>
+      <div class="store" id="store"></div><a class="btn small ghost" id="btnKonto" href="konto.html" title="Konto, Team und Passwort">Konto</a><button class="btn small ghost" id="btnShortcut" type="button" title="iPhone-Kurzbefehl einrichten">Kurzbefehl</button><button class="btn small ghost" id="btnErin" type="button" title="Erinnerungen per E-Mail oder Mitteilung">Erinnerung</button><button class="btn small ghost" id="btnLogout" type="button" onclick="kbLogout()" title="Abmelden">Abmelden</button></div>
   </header>
 
   <section class="add drop" id="drop" aria-label="Belege hinzufügen">
@@ -348,7 +348,7 @@ dialog::backdrop{background:rgba(10,20,16,.55)}
       <button class="btn" type="button" data-ex="kasse">Bar-Ausgaben einfach · CSV<small>Nur Bar-Ausgaben, ein Beleg pro Zeile</small></button>
     </div></details>
     <p class="status" id="exStatus"></p>
-    <div class="exnew" id="exMailBox" hidden><button class="btn primary" type="button" id="exMail">Als E-Mail in Outlook öffnen</button><label><input type="checkbox" id="exMailImgs" checked> Belegbilder mitschicken (verkleinert)</label><span class="hint" id="exMailTxt" style="margin:0;flex-basis:100%"></span></div>
+    <div class="exnew" id="exMailBox" hidden><button class="btn primary" type="button" id="exSend" hidden>Jetzt per E-Mail senden</button><button class="btn" type="button" id="exMail">Als E-Mail-Entwurf herunterladen</button><label><input type="checkbox" id="exMailImgs" checked> Belegbilder mitschicken (verkleinert)</label><span class="hint" id="exMailTxt" style="margin:0;flex-basis:100%"></span></div>
     <p class="exinfo" id="exInfo"><span id="exInfoTxt"></span><button class="btn small ghost" type="button" id="exMarkAll">Alle als exportiert markieren</button></p>
     <button class="btn small" type="button" id="btnDatev">DATEV-Einstellungen (Kontenrahmen, Konten, Berater-Nr.)</button>
     <button class="btn small ghost" type="button" id="btnBildPruef">Bilder prüfen</button> <button class="btn small ghost" type="button" id="btnBildZu">Alte Bilder zuordnen</button><pre class="hint" id="bildPruef" hidden style="white-space:pre-wrap;user-select:all"></pre>
@@ -422,7 +422,7 @@ dialog::backdrop{background:rgba(10,20,16,.55)}
         <div class="fld"><label for="sWe7">Lebensmittel 7 %</label><input id="sWe7" inputmode="numeric" maxlength="8"></div>
         <div class="fld"><label for="sWe19">Lebensmittel 19 %</label><input id="sWe19" inputmode="numeric" maxlength="8"></div>
         <h4 style="grid-column:1/-1;margin:12px 0 0">E-Mail mit dem Monatspaket</h4>
-        <p class="hint" style="grid-column:1/-1;margin:0">Nach dem Export kann die App eine fertige E-Mail mit der ZIP als Anhang erzeugen. Sie öffnet sich in Outlook als Entwurf, senden musst du selbst.</p>
+        <p class="hint" style="grid-column:1/-1;margin:0">Nach dem Export sendet die App das Monatspaket mit „Jetzt per E-Mail senden“ direkt an den Empfänger. Antworten gehen an die Absender-Adresse. Alternativ als Entwurf für Outlook herunterladen.</p>
         <div class="fld"><label for="sMVon">Absender</label><input id="sMVon" type="email" placeholder="buchhaltung@…"></div>
         <div class="fld"><label for="sMAn">Empfänger</label><input id="sMAn" type="text" placeholder="steuerberater@…  (mehrere mit Komma)"></div>
         <div class="fld"><label for="sMCc">Kopie an (optional)</label><input id="sMCc" type="text"></div>
@@ -465,6 +465,25 @@ dialog::backdrop{background:rgba(10,20,16,.55)}
       </details>
     </div>
     <div class="dfoot"><button class="btn ghost" type="button" id="scRevoke">Alle Schlüssel sperren</button><span class="sp"></span><button class="btn primary" type="button" id="scNew">Neuen Schlüssel erzeugen</button></div>
+  </div>
+</dialog>
+<dialog id="erdlg">
+  <div class="dlg">
+    <div class="dhead"><h3>Erinnerungen</h3><button class="iconbtn" type="button" id="erClose" aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="dbody">
+      <p class="hint">Die App erinnert dich, was zu tun ist: Belege prüfen, neue Bar-Belege ins Kassenbuch übertragen (mit Liste), nicht exportierte Belege aus Vormonaten. Gibt es nichts zu tun, kommt nichts.</p>
+      <div class="form">
+        <div style="grid-column:1/-1"><label class="opt"><input type="checkbox" id="erAktiv"> Erinnerung einschalten</label></div>
+        <div class="fld"><label for="erRhythmus">Wie oft</label><select id="erRhythmus"><option value="taeglich">Täglich</option><option value="woechentlich">Wöchentlich</option></select></div>
+        <div class="fld" id="erTagBox"><label for="erTag">Wochentag</label><select id="erTag"><option value="1">Montag</option><option value="2">Dienstag</option><option value="3">Mittwoch</option><option value="4">Donnerstag</option><option value="5">Freitag</option><option value="6">Samstag</option><option value="7">Sonntag</option></select></div>
+        <div class="fld"><label for="erStunde">Uhrzeit</label><select id="erStunde"></select></div>
+        <div class="fld"><label for="erEmail">Per E-Mail an (leer = keine E-Mail)</label><input id="erEmail" type="email" placeholder="name@…"></div>
+        <div style="grid-column:1/-1"><label class="opt"><input type="checkbox" id="erPush"> Als Mitteilung auf diesem Gerät (Pop-up)</label></div>
+      </div>
+      <p class="hint" id="erPushHint"></p>
+      <p class="hint" id="erMsg" hidden></p>
+    </div>
+    <div class="dfoot"><button class="btn ghost" type="button" id="erTest">Jetzt testen</button><span class="sp"></span><button class="btn primary" type="button" id="erSave">Speichern</button></div>
   </div>
 </dialog>
 <dialog id="kdlg">
@@ -1601,7 +1620,7 @@ function renderZiele(){ const el=$("#zipZiele"); if (!el) return; el.replaceChil
 const MAIL_BETREFF = "Belege {monat}";
 const MAIL_TEXT = "Guten Tag,\n\nanbei die Belege für {monat} als ZIP-Datei: Kassenbuch mit Kontierung (Verrechnungskonto Kasse) und die Liste der Bank- und Kartenbelege.\n\nMit freundlichen Grüßen";
 let lastPaket=null;
-function showMailBox(){ const bx=$("#exMailBox"); if (!lastPaket || lastPaket.monat!==curM){ bx.hidden=true; return; } bx.hidden=false;
+function showMailBox(){ const bx=$("#exMailBox"); if (!mailInfo && typeof ladeMailInfo==="function") ladeMailInfo(); if (!lastPaket || lastPaket.monat!==curM){ bx.hidden=true; return; } bx.hidden=false;
   $("#exMailTxt").textContent = (datevCfg.mailAn ? `An ${datevCfg.mailAn}. ` : "Empfänger fehlt noch: bitte in den DATEV-Einstellungen unten eintragen. ") + "Für die E-Mail werden die Bilder verkleinert, und wenn es trotzdem über 25 MB sind, wird auf mehrere E-Mails aufgeteilt. Die ZIP zum Hochladen in DATEV bleibt in voller Qualität."; }
 function b64(u8){ let s=""; for (let i=0;i<u8.length;i+=0x8000) s+=String.fromCharCode.apply(null, u8.subarray(i,i+0x8000)); return btoa(s); }
 const wrap76 = t => t.replace(/.{1,76}/g, "$&\r\n");
@@ -1742,18 +1761,47 @@ async function doExport(kind, btn){
 document.querySelectorAll("[data-ex]").forEach(b=>b.onclick=()=>doExport(b.dataset.ex,b));
 const MAIL_MAX = 25*1048576; // je E-Mail, Base64 macht daraus ca. 34 MB
 function collector(){ const files=[]; const mk=pre=>({ file:(n,d)=>files.push([pre+n,d]), folder:n=>mk(pre+n+"/") }); return {files, root:mk("")}; }
-$("#exMail").onclick=async()=>{ if (!lastPaket) return; const st=$("#exStatus"), btn=$("#exMail");
-  if (!datevCfg.mailAn){ fillCfgForm(); $("#sMsg").hidden=true; sdlg.showModal(); setTimeout(()=>$("#sMAn").focus(),100); return; }
+// Inhalt der E-Mail(s) packen: Dateien auf Gruppen bis max Bytes verteilen
+async function mailGruppen(max, st){
+  const p=lastPaket, tag=p.tag, rootN=`Belege_${tag}`;
+  st.textContent="E-Mail wird vorbereitet …";
+  const c=collector(), r=c.root.folder(rootN);
+  await buildPaketTeile(r, p.list, tag, st, true, !$("#exMailImgs").checked);
+  const size=d=>d.byteLength!=null?d.byteLength:d.length;
+  const groups=[]; let g=[], sz=0;
+  for (const f of c.files){ const n=size(f[1]); if (g.length && sz+n>max){ groups.push(g); g=[]; sz=0; } g.push(f); sz+=n; }
+  if (g.length) groups.push(g);
+  return {p, tag, groups};
+}
+const mailFehltEmpf=()=>{ if (datevCfg.mailAn) return false; fillCfgForm(); $("#sMsg").hidden=true; sdlg.showModal(); setTimeout(()=>$("#sMAn").focus(),100); return true; };
+// Direkt aus der App senden (Server verschickt; zu große Pakete als Download-Link)
+$("#exSend").onclick=async()=>{ if (!lastPaket || mailFehltEmpf()) return; const st=$("#exStatus"), btn=$("#exSend");
   if (!window.JSZip){ st.textContent="ZIP-Modul nicht geladen. Bitte Seite neu laden."; return; }
-  const p=lastPaket, tag=p.tag, rootN=`Belege_${tag}`; btn.disabled=true;
+  btn.disabled=true; busyOn("E-Mail wird gesendet");
   try {
-    st.textContent="E-Mail wird vorbereitet …";
-    const c=collector(), r=c.root.folder(rootN);
-    await buildPaketTeile(r, p.list, tag, st, true, !$("#exMailImgs").checked);
-    const size=d=>d.byteLength!=null?d.byteLength:d.length;
-    const groups=[]; let g=[], sz=0;
-    for (const f of c.files){ const n=size(f[1]); if (g.length && sz+n>MAIL_MAX){ groups.push(g); g=[]; sz=0; } g.push(f); sz+=n; }
-    if (g.length) groups.push(g);
+    let {p, tag, groups}=await mailGruppen(9_000_000, st);
+    if (groups.length>4) groups=[groups.flat()]; // dann lieber eine Mail mit Download-Link
+    const c=datevCfg, mon=mLabel(p.monat)+(p.nachtrag?" (Nachtrag)":""), rep=t=>String(t).split("{monat}").join(mon); let alsLink=false, an=[];
+    for (let i=0;i<groups.length;i++){ st.textContent=groups.length>1?`E-Mail ${i+1} von ${groups.length} wird gesendet …`:"E-Mail wird gesendet …";
+      const z=new JSZip(); for (const [n,d] of groups[i]) z.file(n,d);
+      const name=`Monatspaket_${tag}${groups.length>1?`_Teil${i+1}von${groups.length}`:""}.zip`;
+      const data=await z.generateAsync({type:"uint8array", compression:"STORE"});
+      const TEIL=4_000_000, parts=Math.max(1, Math.ceil(data.byteLength/TEIL));
+      const r=await fetch("/api/files",{method:"POST", headers:{"x-type":"application/zip", "x-parts":String(parts)}, body:data.slice(0,TEIL)}); const j=await r.json(); if (!r.ok) throw new Error(j.error||("Upload "+r.status));
+      for (let k=1;k<parts;k++){ const r2=await fetch(`/api/files/${j.id}/part/${k}`,{method:"PUT", body:data.slice(k*TEIL,(k+1)*TEIL)}); if (!r2.ok) throw new Error("Upload Teil "+r2.status); }
+      const teil=groups.length>1?` (Teil ${i+1} von ${groups.length})`:"";
+      const m=await fetch("/api/mail/export",{method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({fileId:j.id, name, an:c.mailAn, cc:c.mailCc, replyTo:c.mailVon, betreff:rep(c.mailBetreff||MAIL_BETREFF)+teil, text:(groups.length>1?`Teil ${i+1} von ${groups.length}.\n\n`:"")+rep(c.mailText||MAIL_TEXT)})});
+      const mj=await m.json(); if (!m.ok) throw new Error(mj.error||("Senden "+m.status)); alsLink=alsLink||mj.alsLink; an=mj.an.concat(mj.cc||[]);
+    }
+    st.textContent=`Gesendet an ${an.join(", ")}${groups.length>1?` (${groups.length} E-Mails)`:""}${alsLink?". Das Paket war zu groß für einen Anhang, die E-Mail enthält einen Download-Link (14 Tage gültig).":"."}`;
+    busyOff("E-Mail gesendet");
+  } catch(e){ st.textContent="E-Mail konnte nicht gesendet werden: "+(e?.message||"unbekannter Fehler"); busyOff("Senden fehlgeschlagen"); }
+  finally { btn.disabled=false; } };
+$("#exMail").onclick=async()=>{ if (!lastPaket || mailFehltEmpf()) return; const st=$("#exStatus"), btn=$("#exMail");
+  if (!window.JSZip){ st.textContent="ZIP-Modul nicht geladen. Bitte Seite neu laden."; return; }
+  btn.disabled=true;
+  try {
+    const {p, tag, groups}=await mailGruppen(MAIL_MAX, st);
     for (let i=0;i<groups.length;i++){ st.textContent=`E-Mail ${i+1} von ${groups.length} wird gepackt …`;
       const z=new JSZip(); for (const [n,d] of groups[i]) z.file(n,d);
       const name=`Monatspaket_${tag}${groups.length>1?`_Teil${i+1}von${groups.length}`:""}.zip`;
@@ -1819,6 +1867,45 @@ $("#btnBildZu").onclick=async()=>{ const o=$("#bildPruef"), b=$("#btnBildZu"); o
   try { for (let runde=0; runde<40; runde++){ const r=await fetch("/api/files?zuordnen=1",{method:"POST"}); j=await r.json(); if(!r.ok) throw new Error(j.error||r.status); sum+=j.zugeordnet; o.textContent=`Zugeordnet: ${sum} · noch offen: ${j.offen} …`; if (!j.offen || !j.zugeordnet) break; }
     o.textContent=`Fertig. Zugeordnet: ${sum}\nOhne passende Datei: ${j.ohneTreffer}${j.beispielOhneTreffer?.length?" ("+j.beispielOhneTreffer.join(", ")+")":""}\nNicht aus der alten App: ${j.nichtInListe}\nBitte danach „Bilder prüfen“ drücken.`;
   } catch(e){ o.textContent="Zuordnen fehlgeschlagen: "+(e?.message||e)+(sum?` (bis dahin ${sum} zugeordnet)`:""); } finally { b.disabled=false; } };
+// Erinnerungen und E-Mail-Versand
+var mailInfo=null;
+async function ladeMailInfo(){ try { const r=await fetch("/api/mail/info"); if (r.ok) mailInfo=await r.json(); } catch(e){} $("#exSend").hidden=!mailInfo?.mail; }
+ladeMailInfo();
+const erdlg=$("#erdlg");
+$("#erStunde").innerHTML=Array.from({length:24},(_,h)=>`<option value="${h}">${String(h).padStart(2,"0")}:00 Uhr</option>`).join("");
+const erTagSicht=()=>{ $("#erTagBox").hidden=$("#erRhythmus").value!=="woechentlich"; };
+$("#erRhythmus").onchange=erTagSicht;
+const istStandalone=()=>window.matchMedia("(display-mode: standalone)").matches || navigator.standalone===true;
+const pushMoeglich=()=>"serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+function erPushHinweis(){ const h=$("#erPushHint");
+  if (!pushMoeglich()) h.textContent = /iPhone|iPad/.test(navigator.userAgent) && !istStandalone() ? "Mitteilungen gehen auf dem iPhone nur, wenn die App vom Home-Bildschirm geöffnet wird (Teilen → Zum Home-Bildschirm)." : "Mitteilungen werden von diesem Browser nicht unterstützt.";
+  else h.textContent = Notification.permission==="denied" ? "Mitteilungen sind für diese App blockiert. iPhone: Einstellungen → Mitteilungen → Kassenbon-App erlauben." : (mailInfo?.geraete ? `Mitteilungen sind auf ${mailInfo.geraete} Gerät${mailInfo.geraete===1?"":"en"} angemeldet.` : "");
+  if (!mailInfo?.mail) h.textContent += (h.textContent?" ":"")+"Hinweis: Der E-Mail-Versand ist noch nicht eingerichtet, E-Mails kommen erst danach."; }
+$("#btnErin").onclick=async()=>{ await ladeMailInfo(); const e=mailInfo?.erinnerung||{};
+  $("#erAktiv").checked=!!e.aktiv; $("#erRhythmus").value=e.rhythmus||"taeglich"; $("#erTag").value=String(e.wochentag||1); $("#erStunde").value=String(e.stunde??18);
+  $("#erEmail").value=e.email||mailInfo?.vorschlagEmail||""; $("#erPush").checked=!!e.push; $("#erMsg").hidden=true; erTagSicht(); erPushHinweis(); erdlg.showModal(); };
+$("#erClose").onclick=()=>erdlg.close();
+async function pushAnmelden(){
+  if (!pushMoeglich()) throw new Error($("#erPushHint").textContent||"Mitteilungen werden hier nicht unterstützt.");
+  const perm=await Notification.requestPermission(); if (perm!=="granted") throw new Error("Mitteilungen wurden nicht erlaubt.");
+  const reg=await navigator.serviceWorker.register("/sw.js"); await navigator.serviceWorker.ready;
+  const key=mailInfo?.vapidKey; if (!key) throw new Error("Mitteilungen sind am Server noch nicht bereit.");
+  const raw=Uint8Array.from(atob(key.replace(/-/g,"+").replace(/_/g,"/")+"===".slice((key.length+3)%4)),c=>c.charCodeAt(0));
+  const abo=(await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:raw});
+  const r=await fetch("/api/mail/push",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({abo:abo.toJSON()})}); if (!r.ok) throw new Error((await r.json()).error||"Anmeldung fehlgeschlagen");
+}
+async function erSpeichern(){ const m=$("#erMsg");
+  if ($("#erPush").checked) await pushAnmelden();
+  const body={aktiv:$("#erAktiv").checked, rhythmus:$("#erRhythmus").value, wochentag:+$("#erTag").value, stunde:+$("#erStunde").value, email:$("#erEmail").value.trim(), push:$("#erPush").checked};
+  const r=await fetch("/api/mail/erinnerung",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)}); const j=await r.json(); if (!r.ok) throw new Error(j.error||r.status);
+  if (body.email && !j.email) throw new Error("Die E-Mail-Adresse ist ungültig.");
+  await ladeMailInfo(); erPushHinweis(); }
+$("#erSave").onclick=async()=>{ const m=$("#erMsg"), b=$("#erSave"); b.disabled=true;
+  try { await erSpeichern(); m.textContent=$("#erAktiv").checked?`Gespeichert. Erinnerung ${$("#erRhythmus").value==="taeglich"?"täglich":"jeden "+$("#erTag").selectedOptions[0].text} um ${$("#erStunde").value} Uhr.`:"Gespeichert. Erinnerung ist aus."; }
+  catch(e){ m.textContent="Nicht gespeichert: "+(e?.message||e); } finally { m.hidden=false; b.disabled=false; } };
+$("#erTest").onclick=async()=>{ const m=$("#erMsg"), b=$("#erTest"); b.disabled=true; m.hidden=false; m.textContent="Wird gesendet …";
+  try { await erSpeichern(); const r=await fetch("/api/mail/test",{method:"POST"}); const j=await r.json(); if(!r.ok) throw new Error(j.error||r.status); m.textContent=`Test: ${j.ergebnis}. Inhalt: ${j.kurz}`; }
+  catch(e){ m.textContent="Test fehlgeschlagen: "+(e?.message||e); } finally { b.disabled=false; } };
 // Kurzbefehl-Dialog
 const scdlg=$("#scdlg");
 $("#btnShortcut").onclick=()=>{ $("#scUrl").value=location.origin+"/api/upload"; $("#scTokBox").hidden=true; $("#scMsg").hidden=true; scdlg.showModal(); };
