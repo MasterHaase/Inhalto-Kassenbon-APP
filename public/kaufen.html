@@ -134,6 +134,9 @@ $("#fKauf").addEventListener("submit", async ev => {
   } catch (e) { m.textContent = e.message; m.hidden = false; btn.disabled = false; }
 });
 
+if (!q.get("fertig")) fetch("/api/kauf/info").then(r => r.json()).then(b => { if (!b.bereit) {
+  $("#fKauf").innerHTML = `<p class="price">99 € <small>pro Jahr</small></p><p class="sub">zzgl. 19 % MwSt. (117,81 € brutto)</p>
+  <p class="msg ok">Der Online-Kauf startet in Kürze. Wer die App schon jetzt nutzen möchte, schreibt einfach an <a href="mailto:info@inhalto.de">info@inhalto.de</a>.</p>`; } }).catch(() => {});
 if (q.get("abgebrochen")) { const m = $("#mKauf"); m.textContent = "Die Bezahlung wurde abgebrochen. Es wurde nichts berechnet."; m.hidden = false; }
 
 const sid = q.get("fertig");
