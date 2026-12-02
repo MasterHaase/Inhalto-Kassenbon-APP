@@ -7,7 +7,7 @@ import { randomBytes } from "node:crypto";
 import { userFromToken, readSession, json, unauthorized, gesperrt } from "../lib/auth.mts";
 
 const TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/heic": "heic", "image/webp": "webp", "application/pdf": "pdf" };
-const MAX = 4_200_000;
+const MAX = 5_800_000;
 
 function sniff(b: Uint8Array): string | null {
   if (b[0] === 0xff && b[1] === 0xd8) return "image/jpeg";
@@ -26,7 +26,7 @@ export default async (req: Request, context: Context) => {
   const user = who.uid;
   const buf = new Uint8Array(await req.arrayBuffer());
   if (!buf.byteLength) return json({ error: "Keine Datei empfangen." }, 400);
-  if (buf.byteLength > MAX) return json({ error: "Datei zu groß (max. 4 MB). Bitte im Kurzbefehl die Bildgröße verkleinern." }, 413);
+  if (buf.byteLength > MAX) return json({ error: "Datei zu groß (max. 5 MB). Bitte im Kurzbefehl die Bildgröße verkleinern." }, 413);
   const type = sniff(buf);
   if (!type || !TYPES[type]) return json({ error: "Nur Fotos (JPEG, PNG, HEIC) oder PDF." }, 415);
 
