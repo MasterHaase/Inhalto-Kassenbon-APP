@@ -54,7 +54,7 @@ export default async (req: Request, context: Context) => {
   const db = dbx();
   await db.sql`INSERT INTO files (id, type, size, parts, complete, created_by, tenant_id) VALUES (${id}, ${type}, ${buf.byteLength}, 1, TRUE, ${user}, ${who.tenant})`;
   const name = (new URL(req.url).searchParams.get("name") || `Kurzbefehl.${TYPES[type]}`).replace(/[^\w.\- äöüÄÖÜß]/g, "").slice(0, 80);
-  const doc = { fileId: id, type, name, von: who.name, erstellt: Date.now() };
+  const doc = { fileId: id, type, name, von: who.name, erstellt: Date.now(), bytes: buf.byteLength, ...masse(buf, type) };
   const docId = randomBytes(10).toString("hex");
   await db.sql`INSERT INTO docs (tenant_id, col, id, data, updated_by) VALUES (${who.tenant}, 'eingang', ${docId}, ${JSON.stringify(doc)}::jsonb, ${user})`;
   return json({ ok: true, nachricht: "Beleg ist angekommen. Er wird beim Öffnen der App ausgelesen." });

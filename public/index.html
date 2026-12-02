@@ -1798,7 +1798,7 @@ render();
         const f=new File([await r.blob()], x.name||"Kurzbefehl", {type:x.type||"image/jpeg"});
         // Bild hier nicht darstellbar (z. B. HEIC in Chrome/Windows): liegen lassen, damit iPhone/Safari es übernimmt
         if (f.type!=="application/pdf"){ try { const im=await loadImg(f); try{ im.close&&im.close(); }catch(e){} }
-          catch(e){ await icol.doc(d.id).update({claimed:0}); toast("Ein Beleg vom Kurzbefehl kann in diesem Browser nicht geöffnet werden. Er wird übernommen, sobald du die App am iPhone öffnest."); continue; } }
+          catch(e){ await icol.doc(d.id).update({claimed:0}); toast(`Ein Beleg vom Kurzbefehl (${String(x.type||"").replace("image/","").toUpperCase()}${x.w?`, ${x.w}×${x.h}`:""}) kann in diesem Browser nicht geöffnet werden. Er wird übernommen, sobald du die App am iPhone öffnest.`); continue; } }
         enqueue([f]); await icol.doc(d.id).delete(); try { await assets.delete(x.fileId); } catch(e){}
         toast("Beleg vom Kurzbefehl übernommen.");
       } catch(e){ seenIn.delete(d.id); }
