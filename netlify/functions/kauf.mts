@@ -28,7 +28,8 @@ export default async (req: Request, context: Context) => {
     if (!b.agb) return json({ error: "Bitte AGB und Datenschutzhinweise bestätigen." }, 400);
     if ((await db.sql`SELECT 1 FROM users WHERE email = ${email}`).length) return json({ error: "Diese E-Mail-Adresse hat schon einen Zugang. Bitte melde dich an." }, 409);
     const tax = Netlify.env.get("STRIPE_TAX_RATE");
-    const s = await stripe("POST", "checkout/sessions", {
+    let s: any;
+    try { s = await stripe("POST", "checkout/sessions", {
       mode: "subscription",
       line_items: [{ price: Netlify.env.get("STRIPE_PRICE_ID"), quantity: 1, tax_rates: tax ? [tax] : undefined }],
       customer_email: email,
@@ -43,7 +44,7 @@ export default async (req: Request, context: Context) => {
       consent_collection: undefined,
       success_url: `${origin(req)}/kaufen.html?fertig={CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin(req)}/kaufen.html?abgebrochen=1`,
-    });
+    }); } catch (e: any) { console.error("Stripe Checkout:", e?.message); return json({ error: "Die Bezahlseite konnte nicht geöffnet werden (Stripe: " + String(e?.message || "unbekannt").slice(0, 300) + ")" }, 502); }
     return json({ url: s.url });
   }
 
