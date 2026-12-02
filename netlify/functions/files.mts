@@ -45,9 +45,16 @@ export default async (req: Request, context: Context) => {
     const parts = Math.min(MAX_PARTS, Math.max(1, Number(req.headers.get("x-parts")) || 1));
     const body = await req.arrayBuffer();
     if (!body.byteLength || body.byteLength > MAX_PART) return json({ error: "Teil zu groß oder leer." }, 413);
-    const wantId = importing ? (req.headers.get("x-id") || "") : "";
-    const newId = ID_RE.test(wantId) ? wantId : randomBytes(16).toString("hex");
-    if (wantId) await db.sql`DELETE FROM files WHERE id = ${newId}`;
+    // Datenübernahme: mit IMPORT_TOKEN oder angemeldet darf die bisherige Kennung (x-id) behalten werden.
+    // Angemeldet wird eine schon vorhandene, vollständige Datei nicht überschrieben.
+    const wantId = req.headers.get("x-id") || "";
+    const keep = ID_RE.test(wantId) && (importing || !!readSession(context));
+    const newId = keep ? wantId : randomBytes(16).toString("hex");
+    if (keep) {
+      const ex = await db.sql`SELECT complete FROM files WHERE id = ${newId}`;
+      if (ex.length && ex[0].complete && !importing) return json({ id: newId, parts, exists: true });
+      await db.sql`DELETE FROM files WHERE id = ${newId}`;
+    }
     await store().set(partKey(newId, 0), body);
     await db.sql`INSERT INTO files (id, type, size, parts, complete, created_by) VALUES (${newId}, ${type}, ${body.byteLength}, ${parts}, ${parts === 1}, ${user})`;
     return json({ id: newId, parts });

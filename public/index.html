@@ -317,6 +317,8 @@ dialog::backdrop{background:rgba(10,20,16,.55)}
       <button class="btn" type="button" data-ex="kbxlsx">Kassenbuch-Liste · Excel<small>Gleiche Liste als Tabelle</small></button>
       <button class="btn" type="button" data-ex="kontpdf">Kontierung Kassenbuch · PDF<small>Für den Steuerberater: nur Bar, Konto je Beleg, Summen je Konto</small></button>
       <button class="btn" type="button" data-ex="kontxlsx">Kontierung Kassenbuch · Excel<small>Gleiche Übersicht als Tabelle</small></button>
+      <button class="btn" type="button" data-ex="umzug">Datensicherung · alle Daten<small>Alle Belege, Karten, Einstellungen und Bilder als ZIP (für den Umzug in die Web-App)</small></button>
+      <button class="btn" type="button" data-ex="umzugein">Datensicherung einlesen<small>ZIP-Datei(en) aus der bisherigen App übernehmen</small></button><input type="file" id="inUmzug" accept=".zip,application/zip" multiple hidden>
       <button class="btn" type="button" data-ex="allemonate">Alle Monate · Kassenbuch und Kontierung<small>ZIP mit Kassenbuch-Liste und Kontierung (PDF und Excel) je Monat</small></button>
       <button class="btn" type="button" data-ex="bankpdf">Liste Bank / Karte · PDF<small>EC, Kreditkarte, Überweisung: Belege für den DATEV-Posteingang</small></button>
       <button class="btn" type="button" data-ex="zip">Belege einzeln · ZIP<small>Alle, in Ordnern Kasse / Bank / Kreditkarte</small></button>
@@ -1590,7 +1592,51 @@ async function exportAlleMonate(st){
   if (!n){ st.textContent="Keine Bar-Bewegungen vorhanden."; return; }
   await save(`Kassenbuch_und_Kontierung_alle_Monate.zip`, await z.generateAsync({type:"uint8array"}));
 }
+/* ---------- Datensicherung und Umzug ---------- */
+const UMZ_TEIL = 45*1024*1024;
+async function exportUmzug(st){
+  const ids=new Set();
+  for (const b of rawBelege){ for (const k of ["bildIds","zusatzFotos"]) for (const i of (b[k]||[])) if (i) ids.add(i); for (const k of ["thumbId","originalId"]) if (b[k]) ids.add(b[k]); }
+  let kart=karten; try { const sn=await kcol.get(); kart=sn.docs.filter(d=>d.exists).map(d=>({id:d.id, ...d.data()})); } catch(e){}
+  let ein={}; try { const d=await ecol.doc("datev").get(); if (d.exists) ein={datev:d.data()}; } catch(e){}
+  const list=[...ids], dateien={}, fehl=[]; let z=new JSZip(), groesse=0, teil=1, n=0;
+  const tag=new Date().toISOString().slice(0,10);
+  const raus=async(last)=>{ if (last) z.file("daten.json", JSON.stringify({version:1, erstellt:new Date().toISOString(), teile:teil, belege:rawBelege, karten:kart, einstellungen:ein, dateien})); st.textContent=`Teil ${teil} wird gespeichert …`; await save(`Inhalto_Datensicherung_${tag}_Teil${teil}.zip`, await z.generateAsync({type:"uint8array", compression:"STORE"})); };
+  for (const id of list){
+    try { const bl=await getBlob(id); const buf=new Uint8Array(await bl.arrayBuffer()); if (groesse && groesse+buf.byteLength>UMZ_TEIL){ await raus(false); teil++; z=new JSZip(); groesse=0; } z.file("dateien/"+String(id).replace(/^db:/,"db_"), buf); groesse+=buf.byteLength; dateien[id]={type:bl.type||"", size:buf.byteLength}; }
+    catch(e){ fehl.push(id); }
+    n++; if (n%5===0) st.textContent=`Datensicherung: ${n} von ${list.length} Dateien …`;
+  }
+  await raus(true);
+  st.textContent=`Datensicherung fertig: ${rawBelege.length} Belege, ${list.length-fehl.length} Dateien in ${teil} Teil(en).`+(fehl.length?` ${fehl.length} Datei(en) fehlten.`:"")+(teil>1?" Bitte beim Einlesen alle Teile zusammen auswählen.":"");
+}
+function sniffType(b){ if (b[0]===0xff&&b[1]===0xd8) return "image/jpeg"; if (b[0]===0x89&&b[1]===0x50) return "image/png"; if (b[0]===0x25&&b[1]===0x50&&b[2]===0x44&&b[3]===0x46) return "application/pdf"; if (String.fromCharCode(...b.slice(8,12))==="WEBP") return "image/webp"; if (/ftyp(heic|heix|mif1)/.test(String.fromCharCode(...b.slice(4,12)))) return "image/heic"; if (b[0]===0x3c) return "application/xml"; return ""; }
+async function importUmzug(files, st){
+  const zips=[]; for (const f of files) zips.push(await JSZip.loadAsync(f));
+  let daten=null; for (const z of zips){ const j=z.file("daten.json"); if (j) daten=JSON.parse(await j.async("string")); }
+  if (!daten) throw new Error("daten.json fehlt. Bitte alle Teile der Datensicherung zusammen auswählen.");
+  const fz=new Map(); for (const z of zips) z.forEach((pfad,f)=>{ if (!f.dir && pfad.startsWith("dateien/")) fz.set(pfad.slice(8), f); });
+  const ids=Object.keys(daten.dateien||{}).filter(i=>!String(i).startsWith("db:")); let n=0; const fehl=[];
+  const TEIL=4_000_000;
+  await pmap(ids, 4, async id=>{
+    try { const f=fz.get(id); if (!f) throw new Error("fehlt"); const buf=await f.async("uint8array"); const type=sniffType(buf)||daten.dateien[id].type;
+      const parts=Math.max(1, Math.ceil(buf.byteLength/TEIL));
+      const r=await fetch("/api/files",{method:"POST", headers:{"x-type":type, "x-id":id, "x-parts":String(parts)}, body:buf.slice(0,TEIL)}); if (!r.ok) throw new Error("Upload "+r.status);
+      const j=await r.json(); if (!j.exists) for (let k=1;k<parts;k++){ const r2=await fetch(`/api/files/${id}/part/${k}`,{method:"PUT", body:buf.slice(k*TEIL,(k+1)*TEIL)}); if (!r2.ok) throw new Error("Teil "+r2.status); }
+    } catch(e){ fehl.push(id); }
+    n++; if (n%5===0) st.textContent=`Übernahme: ${n} von ${ids.length} Dateien …`;
+  });
+  const stueck=async(colName, docs)=>{ for (let i=0;i<docs.length;i+=40){ const r=await fetch(`/api/db/${colName}/_import`,{method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({docs:docs.slice(i,i+40)})}); if (!r.ok) throw new Error(`${colName}: Fehler ${r.status}`); } };
+  const ohneId=d=>{ const {id, ...rest}=d; return {id, data:rest}; };
+  st.textContent="Übernahme: Belege …";
+  await stueck("belege", (daten.belege||[]).map(ohneId));
+  await stueck("karten", (daten.karten||[]).map(ohneId));
+  await stueck("einstellungen", Object.entries(daten.einstellungen||{}).map(([id,data])=>({id, data})));
+  st.textContent=`Übernahme fertig: ${(daten.belege||[]).length} Belege, ${(daten.karten||[]).length} Karten, ${ids.length-fehl.length} von ${ids.length} Dateien.`+(fehl.length?` ${fehl.length} Datei(en) fehlgeschlagen, bitte noch einmal einlesen.`:"")+" Bitte Seite neu laden.";
+}
 async function doExport(kind, btn){
+  if (kind==="umzug"){ btn.disabled=true; try { if (!window.JSZip) throw new Error("ZIP-Modul nicht geladen"); await exportUmzug($("#exStatus")); } catch(e){ $("#exStatus").textContent="Datensicherung fehlgeschlagen: "+(e?.message||"unbekannter Fehler"); } finally { btn.disabled=false; } return; }
+  if (kind==="umzugein"){ const inp=$("#inUmzug"); inp.value=""; inp.onchange=async()=>{ if (!inp.files.length) return; btn.disabled=true; const st=$("#exStatus"); try { await importUmzug([...inp.files], st); } catch(e){ st.textContent="Übernahme fehlgeschlagen: "+(e?.message||"unbekannter Fehler"); } finally { btn.disabled=false; } }; inp.click(); return; }
   if (kind==="allemonate"){ btn.disabled=true; try { if (!window.JSZip) throw new Error("ZIP-Modul nicht geladen"); await exportAlleMonate($("#exStatus")); } catch(e){ $("#exStatus").textContent="Export fehlgeschlagen: "+(e?.message||"unbekannter Fehler"); } finally { btn.disabled=false; } return; }
   const alle=numbered(); const st=$("#exStatus");
   const nurNeu = !$("#exNewBox").hidden && $("#exNurNeu").checked;
