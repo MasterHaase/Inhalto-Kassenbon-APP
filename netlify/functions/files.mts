@@ -6,6 +6,7 @@
 // GET    /api/files                 Speicherbelegung
 import type { Config, Context } from "@netlify/functions";
 import { holen, ablegen, eu, alt } from "../lib/speicher.mts";
+import ALTBILDER from "../lib/altbilder.json" with { type: "json" };
 import { dbx } from "../lib/db.mts";
 import { randomBytes, timingSafeEqual, createHash } from "node:crypto";
 import { readSession, userFromToken, json, unauthorized, sameOrigin, gesperrt, LEGACY_TENANT } from "../lib/auth.mts";
@@ -53,6 +54,42 @@ export default async (req: Request, context: Context) => {
     return json({ tenant, belege: belege.length, verweise: ids.length, dateiVerweise: hex.length, ohneZeile: ohneZeile.length, beispielOhneZeile: ohneZeile.slice(0, 3),
       fremderMandant: fremd.length, geloescht: geloescht.length, unvollstaendig: unvollst.length, sonstigeKennung: ids.length - hex.length - dbIds.length,
       dbBilder: dbIds.length, dbBilderVorhanden: Number(bilder[0].n), stichprobe: { geprueft: stich.length, euOk, altOk, keiner }, dateienJeMandant: alleFiles });
+  }
+
+  // Alte Bilder zuordnen: fehlt zu einem Beleg die Datei mit der alten Kennung, wird unter den schon hochgeladenen
+  // Dateien des Mandanten die inhaltsgleiche gesucht (Größe + SHA-256 aus der Liste der alten App) und unter der
+  // alten Kennung kopiert. Nichts wird gelöscht. Mehrfach aufrufen, bis offen = 0 (Zeitbudget je Aufruf).
+  if (!id && req.method === "POST" && new URL(req.url).searchParams.get("zuordnen")) {
+    if (!who) return unauthorized();
+    const t0 = Date.now();
+    const belege = await db.sql`SELECT data FROM docs WHERE tenant_id = ${tenant} AND col = 'belege' AND NOT deleted`;
+    const refs = new Set<string>();
+    for (const b of belege) for (const k of [...(b.data?.bildIds || []), ...(b.data?.zusatzFotos || []), b.data?.originalId, b.data?.thumbId]) if (k && ID_RE.test(String(k))) refs.add(String(k));
+    const da = new Set((refs.size ? await db.sql`SELECT id FROM files WHERE id = ANY(${[...refs]})` : []).map((r: any) => r.id));
+    const fehlend = [...refs].filter(x => !da.has(x));
+    const ziel = fehlend.filter(x => (ALTBILDER as any)[x]);
+    const kandidaten = await db.sql`SELECT id, type, size, parts FROM files WHERE tenant_id = ${tenant} AND complete AND deleted_at IS NULL`;
+    const nachGroesse = new Map<number, any[]>();
+    for (const r of kandidaten) { const s = Number(r.size); if (!nachGroesse.has(s)) nachGroesse.set(s, []); nachGroesse.get(s)!.push(r); }
+    let zugeordnet = 0, ohneTreffer = 0, abweichend = 0; const beispiele: string[] = [];
+    for (const alt0 of ziel) {
+      if (Date.now() - t0 > 18000) break;
+      const [groesse, sha] = (ALTBILDER as any)[alt0];
+      let ok = false;
+      for (const c of nachGroesse.get(groesse) || []) {
+        const teile: ArrayBuffer[] = []; let ganz = true;
+        for (let k = 0; k < c.parts; k++) { const b = await holen(partKey(c.id, k)); if (!b) { ganz = false; break; } teile.push(b); }
+        if (!ganz) continue;
+        const h = createHash("sha256"); for (const t of teile) h.update(new Uint8Array(t));
+        if (h.digest("hex") !== sha) { abweichend++; continue; }
+        for (let k = 0; k < teile.length; k++) await ablegen(partKey(alt0, k), teile[k]);
+        await db.sql`INSERT INTO files (id, type, size, parts, complete, created_by, tenant_id, in_eu) VALUES (${alt0}, ${c.type}, ${c.size}, ${c.parts}, TRUE, ${user}, ${tenant}, TRUE) ON CONFLICT (id) DO NOTHING`;
+        zugeordnet++; ok = true; break;
+      }
+      if (!ok) { ohneTreffer++; if (beispiele.length < 3) beispiele.push(alt0); }
+    }
+    const offen = ziel.length - zugeordnet - ohneTreffer;
+    return json({ fehlend: fehlend.length, nichtInListe: fehlend.length - ziel.length, zugeordnet, ohneTreffer, abweichend, beispielOhneTreffer: beispiele, offen });
   }
 
   if (!id && req.method === "GET") {
