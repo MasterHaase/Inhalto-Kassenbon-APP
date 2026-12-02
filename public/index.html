@@ -559,7 +559,9 @@ async function loadImg(blob){
   return await new Promise((res,rej)=>{ const u=URL.createObjectURL(blob); const im=new Image(); im.onload=()=>{res(im)}; im.onerror=()=>rej(new Error("Bild nicht lesbar")); im.src=u; });
 }
 function canvasOf(src, maxDim){
-  const w = src.width, h = src.height, s = Math.min(1, maxDim/Math.max(w,h));
+  const w = src.width, h = src.height;
+  // Lange Bons (z. B. Lidl-Plus-Screenshot „Ganze Seite“): nach Breite und Pixelmenge begrenzen statt nach der langen Seite, sonst wird die Schrift unlesbar klein
+  const s = (h > w*2.2 && maxDim > 400) ? Math.min(1, maxDim*0.6/w, Math.sqrt(Math.min(16e6, maxDim*maxDim*3)/(w*h))) : Math.min(1, maxDim/Math.max(w,h));
   const c = document.createElement("canvas"); c.width=Math.round(w*s); c.height=Math.round(h*s);
   const x = c.getContext("2d"); x.fillStyle="#fff"; x.fillRect(0,0,c.width,c.height); x.drawImage(src,0,0,c.width,c.height); return c;
 }
@@ -575,9 +577,9 @@ function enhance(c){
   const o=document.createElement("canvas"); o.width=c.width; o.height=c.height; o.getContext("2d").putImageData(d,0,0); return o;
 }
 // Lange Kassenzettel in überlappende Abschnitte teilen, damit kleine Schrift lesbar bleibt
-function slices(c){
+function slices(c, maxN=5){
   const w=c.width,h=c.height; if (h <= w*2.2) return [c];
-  const seg=Math.round(w*1.8), step=Math.round(seg*0.85), out=[];
+  const seg=Math.max(Math.round(w*1.8), Math.ceil(h/(1+(maxN-1)*0.85))+2), step=Math.round(seg*0.85), out=[];
   for(let y=0; y<h; y+=step){ const sh=Math.min(seg,h-y); const s=document.createElement("canvas"); s.width=w; s.height=sh; s.getContext("2d").drawImage(c,0,y,w,sh,0,0,w,sh); out.push(s); if (y+sh>=h) break; }
   return out;
 }
