@@ -99,7 +99,7 @@ export default async (req: Request, context: Context) => {
     let b: any = {}; try { b = await req.json(); } catch {}
     const s = b.abo || {};
     if (b.aus) { if (s.endpoint) await db.sql`DELETE FROM push_abo WHERE endpoint = ${String(s.endpoint)} AND uid = ${who.uid}`; return json({ ok: true }); }
-    if (!/^https:\/\//.test(String(s.endpoint || "")) || !s.keys?.p256dh || !s.keys?.auth) return json({ error: "Ungültige Anmeldung für Mitteilungen." }, 400);
+    if (!/^(https:\/\/|fcm:[\w:-]{20,})/.test(String(s.endpoint || "")) || !s.keys?.p256dh || !s.keys?.auth) return json({ error: "Ungültige Anmeldung für Mitteilungen." }, 400);
     await db.sql`INSERT INTO push_abo (endpoint, uid, tenant_id, p256dh, auth, geraet) VALUES (${String(s.endpoint).slice(0, 1000)}, ${who.uid}, ${who.tenant}, ${String(s.keys.p256dh).slice(0, 200)}, ${String(s.keys.auth).slice(0, 100)}, ${String(req.headers.get("user-agent") || "").slice(0, 200)})
       ON CONFLICT (endpoint) DO UPDATE SET uid = EXCLUDED.uid, tenant_id = EXCLUDED.tenant_id, p256dh = EXCLUDED.p256dh, auth = EXCLUDED.auth`;
     return json({ ok: true });

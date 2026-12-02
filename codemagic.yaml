@@ -1,0 +1,91 @@
+# Codemagic: baut die Store-App (Ordner mobile/) für iPhone und Android.
+# Builds starten nur von Hand in Codemagic (kein automatischer Start bei jedem Commit).
+# Hochladen zu App Store Connect / Google Play ist absichtlich abgeschaltet, bis Dirk „Go“ gibt.
+# Einrichtung Schritt für Schritt: mobile/ANLEITUNG.md
+
+definitions:
+  dart_defines: &dart_defines |
+    DEFINES=""
+    for v in FIREBASE_PROJECT_ID FIREBASE_SENDER_ID FIREBASE_IOS_API_KEY FIREBASE_IOS_APP_ID FIREBASE_ANDROID_API_KEY FIREBASE_ANDROID_APP_ID APP_URL; do
+      if [ -n "${!v}" ]; then DEFINES="$DEFINES --dart-define=$v=${!v}"; fi
+    done
+    echo "DEFINES=$DEFINES" >> $CM_ENV
+
+workflows:
+  ios:
+    name: iPhone (App Store)
+    working_directory: mobile
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: Inhalto App Store Connect   # Name des API-Schlüssels in Codemagic (Teams → Integrations)
+    environment:
+      flutter: stable
+      xcode: latest
+      groups:
+        - firebase          # optional, ohne diese Gruppe läuft die App ohne Mitteilungen
+      vars:
+        BUNDLE_ID: de.inhalto.kassenbon
+    scripts:
+      - name: Signatur (Zertifikat und Profile für App und Teilen-Ziel)
+        script: |
+          keychain initialize
+          app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE --create
+          app-store-connect fetch-signing-files "$BUNDLE_ID.ShareExtension" --type IOS_APP_STORE --create
+          keychain add-certificates
+          xcode-project use-profiles
+      - name: Pakete
+        script: flutter pub get
+      - name: Firebase-Werte
+        script: *dart_defines
+      - name: App bauen
+        script: |
+          BUILD=$(($(app-store-connect get-latest-app-store-build-number "$BUNDLE_ID" 2>/dev/null || echo 0) + 1))
+          flutter build ipa --release --build-number=$BUILD $DEFINES \
+            --export-options-plist=/Users/builder/export_options.plist
+    artifacts:
+      - build/ios/ipa/*.ipa
+    # Erst nach Dirks Go einschalten (lädt nur hoch, veröffentlicht nichts):
+    # publishing:
+    #   app_store_connect:
+    #     auth: integration
+    #     submit_to_testflight: true
+    #     submit_to_app_store: false
+
+  android:
+    name: Android (Google Play)
+    working_directory: mobile
+    instance_type: linux_x2
+    max_build_duration: 45
+    environment:
+      flutter: stable
+      android_signing:
+        - inhalto_upload_key   # Upload-Schlüssel in Codemagic (Teams → Code signing identities → Android)
+      groups:
+        - firebase
+    scripts:
+      - name: Upload-Schlüssel eintragen
+        script: |
+          cat > android/key.properties <<EOF2
+          storeFile=$CM_KEYSTORE_PATH
+          storePassword=$CM_KEYSTORE_PASSWORD
+          keyAlias=$CM_KEY_ALIAS
+          keyPassword=$CM_KEY_PASSWORD
+          EOF2
+      - name: Pakete
+        script: flutter pub get
+      - name: Firebase-Werte
+        script: *dart_defines
+      - name: App bauen
+        script: |
+          flutter build appbundle --release --build-number=$((PROJECT_BUILD_NUMBER + 1)) $DEFINES
+          flutter build apk --release --build-number=$((PROJECT_BUILD_NUMBER + 1)) $DEFINES
+    artifacts:
+      - build/app/outputs/bundle/release/*.aab
+      - build/app/outputs/flutter-apk/*.apk
+    # Erst nach Dirks Go einschalten (interner Test, nicht öffentlich):
+    # publishing:
+    #   google_play:
+    #     credentials: $GCLOUD_SERVICE_ACCOUNT_CREDENTIALS
+    #     track: internal
+    #     submit_as_draft: true

@@ -11,6 +11,7 @@ Kassenbelege scannen, mit Claude auslesen, prüfen und pro Monat für das Kassen
   - `files`: Belegbilder und PDFs (Netlify Blobs)
   - `ai`: Bon auslesen mit Claude
   - `upload`: Eingang für den iPhone-Kurzbefehl
+- `mobile/`: Store-App für iPhone und Android (Flutter), siehe `mobile/ANLEITUNG.md`; gebaut mit `codemagic.yaml`
 - `netlify/database/migrations/`: Datenbankschema; wird beim Deploy automatisch angewendet
 
 ## Umgebungsvariablen (in Netlify unter Project configuration → Environment variables)
@@ -23,6 +24,7 @@ Kassenbelege scannen, mit Claude auslesen, prüfen und pro Monat für das Kassen
 | `ANTHROPIC_API_KEY` | API-Schlüssel von console.anthropic.com |
 | `AI_MODEL` (optional) | Standard `claude-opus-5-5` |
 | `AI_EFFORT` (optional) | `low` (Standard), `medium` oder `high` |
+| `FCM_SERVICE_ACCOUNT` (optional) | Firebase-Dienstkonto (JSON oder Base64) für Mitteilungen an die Store-App |
 | `IMPORT_TOKEN` (nur zur Datenübernahme) | danach wieder löschen |
 
 Geheimwerte nie ins Repository schreiben.
