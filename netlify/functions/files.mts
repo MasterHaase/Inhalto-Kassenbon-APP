@@ -8,7 +8,7 @@ import type { Config, Context } from "@netlify/functions";
 import { getStore } from "@netlify/blobs";
 import { getDatabase } from "@netlify/database";
 import { randomBytes, timingSafeEqual, createHash } from "node:crypto";
-import { readSession, userFromToken, json, unauthorized, sameOrigin } from "../lib/auth.mts";
+import { readSession, userFromToken, json, unauthorized, sameOrigin, gesperrt, LEGACY_TENANT } from "../lib/auth.mts";
 
 const TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/heic", "application/pdf", "application/xml", "text/xml"]);
 const MAX_PART = 4_200_000;
@@ -29,13 +29,16 @@ function importAllowed(req: Request): boolean {
 export default async (req: Request, context: Context) => {
   if (!sameOrigin(req)) return json({ error: "Nicht erlaubt." }, 403);
   const importing = importAllowed(req);
-  const user = readSession(context) || (importing ? "import" : null) || (req.method === "POST" ? await userFromToken(req) : null);
-  if (!user) return unauthorized();
+  const who = (await readSession(context)) || (req.method === "POST" ? await userFromToken(req) : null);
+  if (!who && !importing) return unauthorized();
+  if (who?.gesperrt) return gesperrt();
+  const user = who ? who.uid : "import";
+  const tenant = who ? who.tenant : (req.headers.get("x-tenant") || LEGACY_TENANT);
   const db = getDatabase();
   const { id, n } = context.params;
 
   if (!id && req.method === "GET") {
-    const r = await db.sql`SELECT COALESCE(SUM(size),0) AS bytes, COUNT(*) AS files FROM files WHERE complete`;
+    const r = await db.sql`SELECT COALESCE(SUM(size),0) AS bytes, COUNT(*) AS files FROM files WHERE complete AND tenant_id = ${tenant}`;
     return json({ usage: { bytes: Number(r[0].bytes), files: Number(r[0].files) } });
   }
 
@@ -48,20 +51,21 @@ export default async (req: Request, context: Context) => {
     // Datenübernahme: mit IMPORT_TOKEN oder angemeldet darf die bisherige Kennung (x-id) behalten werden.
     // Angemeldet wird eine schon vorhandene, vollständige Datei nicht überschrieben.
     const wantId = req.headers.get("x-id") || "";
-    const keep = ID_RE.test(wantId) && (importing || !!readSession(context));
+    const keep = ID_RE.test(wantId) && (importing || !!who);
     const newId = keep ? wantId : randomBytes(16).toString("hex");
     if (keep) {
-      const ex = await db.sql`SELECT complete FROM files WHERE id = ${newId}`;
+      const ex = await db.sql`SELECT complete, tenant_id FROM files WHERE id = ${newId}`;
+      if (ex.length && ex[0].tenant_id !== tenant) return json({ error: "Kennung bereits vergeben." }, 409);
       if (ex.length && ex[0].complete && !importing) return json({ id: newId, parts, exists: true });
       await db.sql`DELETE FROM files WHERE id = ${newId}`;
     }
     await store().set(partKey(newId, 0), body);
-    await db.sql`INSERT INTO files (id, type, size, parts, complete, created_by) VALUES (${newId}, ${type}, ${body.byteLength}, ${parts}, ${parts === 1}, ${user})`;
+    await db.sql`INSERT INTO files (id, type, size, parts, complete, created_by, tenant_id) VALUES (${newId}, ${type}, ${body.byteLength}, ${parts}, ${parts === 1}, ${user}, ${tenant})`;
     return json({ id: newId, parts });
   }
 
   if (!id || !ID_RE.test(id)) return json({ error: "Ungültige Kennung." }, 400);
-  const rows = await db.sql`SELECT id, type, size, parts, complete FROM files WHERE id = ${id}`;
+  const rows = await db.sql`SELECT id, type, size, parts, complete FROM files WHERE id = ${id} AND tenant_id = ${tenant}`;
   const f = rows[0];
 
   if (n !== undefined && req.method === "PUT") {

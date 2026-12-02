@@ -1,10 +1,25 @@
-// Anmeldung: zwei feste Benutzer aus Umgebungsvariablen, Sitzung als signiertes Cookie.
-import { createHmac, timingSafeEqual, createHash, randomBytes } from "node:crypto";
+// Anmeldung und Kundenkonten
+// - Jede Firma (Mandant, Tabelle tenants) hat ihre eigenen Daten; jede Anfrage ist auf eine Firma beschränkt.
+// - Benutzer stehen in der Tabelle users (E-Mail + Passwort, scrypt-Hash).
+// - Die bisherigen festen Logins aus den Umgebungsvariablen (USER1_NAME …) gehören zur ersten Firma "hotel".
+// - Sitzung als signiertes Cookie (HMAC).
+import { createHmac, timingSafeEqual, createHash, randomBytes, scryptSync } from "node:crypto";
 import type { Context } from "@netlify/functions";
 import { getDatabase } from "@netlify/database";
 
 export const COOKIE = "kb_session";
 const MAX_AGE_S = 180 * 24 * 3600; // 180 Tage angemeldet bleiben
+export const LEGACY_TENANT = "hotel";
+
+export type Who = {
+  uid: string;          // Benutzer-ID (bei festen Logins "env:<name>")
+  name: string;         // Anzeigename bzw. E-Mail
+  tenant: string;       // Firma
+  tenantName: string;
+  role: "inhaber" | "mitglied";
+  admin: boolean;       // Betreiber der App (Kundenverwaltung)
+  gesperrt: boolean;    // Firma gesperrt (z. B. nicht bezahlt)
+};
 
 function secret(): string {
   const s = Netlify.env.get("SESSION_SECRET");
@@ -12,7 +27,7 @@ function secret(): string {
   return s;
 }
 
-export function users(): { name: string; pass: string }[] {
+export function envUsers(): { name: string; pass: string }[] {
   const out: { name: string; pass: string }[] = [];
   for (const i of [1, 2, 3]) {
     const name = (Netlify.env.get(`USER${i}_NAME`) || "").trim().toLowerCase();
@@ -22,37 +37,76 @@ export function users(): { name: string; pass: string }[] {
   return out;
 }
 
+// Betreiber: SUPERADMINS (Komma-Liste aus Namen/E-Mails), sonst der erste feste Login
+function superadmins(): string[] {
+  const s = (Netlify.env.get("SUPERADMINS") || "").split(",").map(x => x.trim().toLowerCase()).filter(Boolean);
+  if (s.length) return s;
+  const u1 = envUsers()[0]; return u1 ? [u1.name] : [];
+}
+
 function safeEq(a: string, b: string): boolean {
   const ha = createHash("sha256").update(a).digest();
   const hb = createHash("sha256").update(b).digest();
   return timingSafeEqual(ha, hb);
 }
 
-export function checkLogin(name: string, pass: string): string | null {
-  const n = String(name || "").trim().toLowerCase();
+/* ---------- Passwörter ---------- */
+export function hashPassword(pw: string): string {
+  const salt = randomBytes(16);
+  const h = scryptSync(pw, salt, 32, { N: 16384, r: 8, p: 1 });
+  return `s1$${salt.toString("base64url")}$${h.toString("base64url")}`;
+}
+export function verifyPassword(pw: string, stored: string): boolean {
+  const [v, s, h] = String(stored || "").split("$");
+  if (v !== "s1" || !s || !h) return false;
+  const want = Buffer.from(h, "base64url");
+  const got = scryptSync(String(pw || ""), Buffer.from(s, "base64url"), want.length, { N: 16384, r: 8, p: 1 });
+  return timingSafeEqual(want, got);
+}
+export function newPassword(): string {
+  // gut lesbar, ohne verwechselbare Zeichen
+  const a = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const b = randomBytes(12); let s = "";
+  for (let i = 0; i < 12; i++) s += a[b[i] % a.length];
+  return s.slice(0, 4) + "-" + s.slice(4, 8) + "-" + s.slice(8);
+}
+export const newId = (n = 12) => randomBytes(n).toString("hex");
+export const normEmail = (e: unknown) => String(e || "").trim().toLowerCase();
+export const validEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && e.length <= 200;
+
+/* ---------- Anmelden ---------- */
+// Gibt die Benutzer-ID zurück (feste Logins: "env:<name>") oder null
+export async function checkLogin(name: string, pass: string): Promise<string | null> {
+  const n = normEmail(name);
   let ok: string | null = null;
-  for (const u of users()) if (safeEq(u.name, n) && safeEq(u.pass, String(pass || ""))) ok = u.name;
-  return ok;
+  for (const u of envUsers()) if (safeEq(u.name, n) && safeEq(u.pass, String(pass || ""))) ok = "env:" + u.name;
+  if (ok) return ok;
+  if (!n.includes("@")) return null;
+  const db = getDatabase();
+  const rows = await db.sql`SELECT id, pw_hash, disabled FROM users WHERE email = ${n}`;
+  const u = rows[0];
+  if (!u) { verifyPassword(String(pass || ""), "s1$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"); return null; } // gleiche Rechenzeit
+  if (u.disabled || !verifyPassword(String(pass || ""), u.pw_hash)) return null;
+  await db.sql`UPDATE users SET last_login = NOW() WHERE id = ${u.id}`;
+  return u.id;
 }
 
 function sign(payload: string): string {
   return createHmac("sha256", secret()).update(payload).digest("base64url");
 }
-
-export function makeSession(user: string): string {
+export function makeSession(uid: string): string {
   const exp = Math.floor(Date.now() / 1000) + MAX_AGE_S;
-  const payload = Buffer.from(JSON.stringify({ u: user, e: exp })).toString("base64url");
+  const payload = Buffer.from(JSON.stringify({ u: uid, e: exp })).toString("base64url");
   return `${payload}.${sign(payload)}`;
 }
-
-export function setSessionCookie(context: Context, user: string) {
+export function setSessionCookie(context: Context, uid: string) {
   context.cookies.set({
-    name: COOKIE, value: makeSession(user), httpOnly: true, secure: true, sameSite: "Lax", path: "/",
+    name: COOKIE, value: makeSession(uid), httpOnly: true, secure: true, sameSite: "Lax", path: "/",
     expires: new Date(Date.now() + MAX_AGE_S * 1000),
   });
 }
 
-export function readSession(context: Context): string | null {
+function sessionUid(context: Context): string | null {
   const raw = context.cookies.get(COOKIE);
   if (!raw) return null;
   const [payload, sig] = raw.split(".");
@@ -61,34 +115,62 @@ export function readSession(context: Context): string | null {
   try {
     const { u, e } = JSON.parse(Buffer.from(payload, "base64url").toString());
     if (typeof u !== "string" || typeof e !== "number" || e < Date.now() / 1000) return null;
-    if (!users().some(x => x.name === u)) return null; // Benutzer wurde entfernt
     return u;
   } catch { return null; }
 }
 
-// Kurzbefehl-Schlüssel: "kb_" + 32 Zufallsbytes; gespeichert wird nur der SHA-256-Hash
+// Benutzer + Firma zu einer Benutzer-ID laden (prüft, ob es ihn noch gibt)
+export async function whoById(uid: string): Promise<Who | null> {
+  const db = getDatabase();
+  const admins = superadmins();
+  if (uid.startsWith("env:")) {
+    const name = uid.slice(4);
+    if (!envUsers().some(x => x.name === name)) return null; // fester Login wurde entfernt
+    const t = await db.sql`SELECT name, status FROM tenants WHERE id = ${LEGACY_TENANT}`;
+    return { uid, name, tenant: LEGACY_TENANT, tenantName: t[0]?.name || "Hotel", role: "inhaber", admin: admins.includes(name), gesperrt: t[0]?.status === "gesperrt" };
+  }
+  const rows = await db.sql`SELECT u.id, u.email, u.name, u.role, u.disabled, u.tenant_id, t.name AS tname, t.status
+    FROM users u JOIN tenants t ON t.id = u.tenant_id WHERE u.id = ${uid}`;
+  const r = rows[0];
+  if (!r || r.disabled) return null;
+  return { uid: r.id, name: r.name || r.email, tenant: r.tenant_id, tenantName: r.tname, role: r.role === "inhaber" ? "inhaber" : "mitglied", admin: admins.includes(String(r.email).toLowerCase()), gesperrt: r.status === "gesperrt" };
+}
+
+export async function readSession(context: Context): Promise<Who | null> {
+  const uid = sessionUid(context);
+  return uid ? await whoById(uid) : null;
+}
+
+/* ---------- Kurzbefehl-Schlüssel ---------- */
+// "kb_" + 32 Zufallsbytes; gespeichert wird nur der SHA-256-Hash
 export function newUploadToken(): { token: string; hash: string } {
   const token = "kb_" + randomBytes(32).toString("base64url");
   return { token, hash: hashToken(token) };
 }
 export const hashToken = (t: string) => createHash("sha256").update(t).digest("hex");
 
-export async function userFromToken(req: Request): Promise<string | null> {
+export async function userFromToken(req: Request): Promise<Who | null> {
   const h = req.headers.get("authorization") || "";
   const m = h.match(/^Bearer\s+(kb_[A-Za-z0-9_-]{20,})$/);
   if (!m) return null;
   const db = getDatabase();
-  const rows = await db.sql<{ username: string }>`UPDATE upload_tokens SET last_used = NOW() WHERE token_hash = ${hashToken(m[1])} RETURNING username`;
-  const u = rows[0]?.username;
-  return u && users().some(x => x.name === u) ? u : null;
+  const rows = await db.sql`UPDATE upload_tokens SET last_used = NOW() WHERE token_hash = ${hashToken(m[1])} RETURNING username, tenant_id`;
+  const r = rows[0];
+  if (!r) return null;
+  const uid = String(r.username).includes(":") || /^[a-f0-9]{24}$/.test(r.username) ? r.username : "env:" + r.username; // alte Schlüssel: nur Name
+  const who = await whoById(uid);
+  return who && who.tenant === r.tenant_id ? who : null;
 }
 
+/* ---------- Antworten ---------- */
 export function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
     status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
   });
 }
 export const unauthorized = () => json({ error: "Bitte anmelden." }, 401);
+export const gesperrt = () => json({ error: "Dieses Konto ist gesperrt. Bitte wende dich an den Anbieter der App." }, 402);
+export const forbidden = () => json({ error: "Keine Berechtigung." }, 403);
 
 // Schutz gegen fremde Seiten, die im Namen des Browsers schreiben wollen
 export function sameOrigin(req: Request): boolean {

@@ -13,6 +13,7 @@
   async function api(path, opts = {}) {
     const r = await fetch(path, { credentials: "same-origin", ...opts });
     if (r.status === 401) { showLogin(); throw new ApiError("Bitte anmelden.", 401, "permission_denied"); }
+    if (r.status === 402) { showBlocked(); throw new ApiError("Konto gesperrt.", 402, "permission_denied"); }
     const ct = r.headers.get("content-type") || "";
     const body = ct.includes("application/json") ? await r.json().catch(() => ({})) : null;
     if (!r.ok) throw new ApiError((body && body.error) || ("Fehler " + r.status), r.status, codeOf(r.status));
@@ -135,7 +136,7 @@
       el.innerHTML = `<form class="kbl-card" autocomplete="on">
         <img src="logo.svg" alt="" width="56" height="56">
         <h1>Inhalto Kassenbon-App</h1>
-        <label>Name<input name="name" autocomplete="username" autocapitalize="none" required></label>
+        <label>E-Mail oder Name<input name="name" autocomplete="username" autocapitalize="none" inputmode="email" required></label>
         <label>Passwort<input name="password" type="password" autocomplete="current-password" required></label>
         <p class="kbl-err" hidden></p>
         <button type="submit">Anmelden</button></form>`;
@@ -147,17 +148,27 @@
           const r = await fetch("/api/session/login", jsonOpts("POST", { name: f.name.value, password: f.password.value }));
           const b = await r.json().catch(() => ({}));
           if (!r.ok) throw new Error(b.error || "Anmeldung fehlgeschlagen.");
-          window.kbUser = b.user; el.remove(); loginResolve(); for (const f2 of feeds.values()) f2.sync();
+          window.kbUser = b.user; window.kbMe = b; el.remove(); if (b.gesperrt) { showBlocked(); return; } loginResolve(); for (const f2 of feeds.values()) f2.sync();
         } catch (e) { err.textContent = e.message; err.hidden = false; } finally { btn.disabled = false; }
       });
     }
     if (msg) { const e = el.querySelector(".kbl-err"); e.textContent = msg; e.hidden = false; }
   }
+  function showBlocked() {
+    if (document.getElementById("kbBlocked")) return;
+    const el = document.createElement("div"); el.id = "kbLogin"; el.setAttribute("id", "kbBlocked");
+    el.style.cssText = "position:fixed;inset:0;z-index:1000;display:grid;place-items:center;background:var(--bg,#f4f6f5);padding:16px";
+    el.innerHTML = `<div style="max-width:380px;background:#fff;border-radius:14px;padding:24px;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.08)">
+      <h1 style="font-size:1.15rem;margin:0 0 8px">Konto gesperrt</h1>
+      <p style="margin:0 0 16px">Dieses Konto ist im Moment gesperrt, z. B. weil das Abo abgelaufen ist. Deine Daten bleiben erhalten. Bitte wende dich an den Anbieter der App.</p>
+      <button type="button" onclick="kbLogout()" style="padding:10px 16px;border-radius:10px;border:1px solid #ccc;background:#fff">Abmelden</button></div>`;
+    document.body.append(el);
+  }
   window.kbLogout = async () => { await fetch("/api/session/logout", { method: "POST" }); location.reload(); };
 
   (async () => {
     const r = await fetch("/api/session/me", { credentials: "same-origin" }).catch(() => null);
-    if (r && r.ok) { window.kbUser = (await r.json()).user; loginResolve(); }
+    if (r && r.ok) { const me = await r.json(); window.kbUser = me.user; window.kbMe = me; if (me.gesperrt) { const go = () => showBlocked(); document.body ? go() : document.addEventListener("DOMContentLoaded", go); return; } loginResolve(); }
     else if (document.body) showLogin(); else document.addEventListener("DOMContentLoaded", () => showLogin());
   })();
 

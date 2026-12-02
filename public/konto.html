@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Konto · Inhalto Kassenbon-App</title>
+<link rel="icon" href="logo.svg">
+<style>
+:root{--bg:#eef1ef;--paper:#fff;--ink:#18241f;--muted:#5d6b65;--line:#d5ddd9;--accent:#0f6b5a;--warn:#a33}
+@media (prefers-color-scheme:dark){:root{--bg:#111816;--paper:#1a2421;--ink:#e6eeea;--muted:#9aaba4;--line:#2c3a35;--accent:#3fb59a;--warn:#e77}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:880px;margin:0 auto;padding:16px 16px 60px}
+header{display:flex;align-items:center;gap:12px;margin:4px 0 16px}
+header img{width:40px;height:40px;border-radius:10px}
+header h1{font-size:1.2rem;margin:0;flex:1}
+a.back{color:var(--accent);text-decoration:none;font-weight:600}
+section{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 16px}
+h2{font-size:1.05rem;margin:0 0 10px}
+.muted{color:var(--muted);font-size:.9rem}
+label{display:grid;gap:4px;font-size:.8rem;font-weight:600;color:var(--muted);margin:0 0 10px}
+input,select{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink);width:100%}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+button{font:inherit;padding:9px 14px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button.small{padding:5px 10px;font-size:.85rem}
+button.danger{color:var(--warn)}
+.msg{margin:8px 0 0;padding:10px 12px;border-radius:10px;background:#e8f3ef;color:#0b4f42;font-size:.95rem}
+.msg.err{background:#fbe9e9;color:#8a1f1f}
+.pw{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:1.05rem;user-select:all;background:var(--bg);padding:2px 6px;border-radius:6px}
+.tbl{width:100%;border-collapse:collapse;font-size:.92rem}
+.tbl th,.tbl td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.tbl th{color:var(--muted);font-weight:600;font-size:.8rem}
+.wrap{overflow-x:auto}
+.pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:.78rem;background:var(--bg)}
+.pill.off{background:#fbe9e9;color:#8a1f1f}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <header><img src="logo.svg" alt=""><h1>Konto</h1><a class="back" href="./">← Zur App</a></header>
+
+  <section id="secIch">
+    <h2>Angemeldet</h2>
+    <p id="ichTxt" class="muted">Wird geladen …</p>
+    <button type="button" id="btnLogout">Abmelden</button>
+  </section>
+
+  <section id="secPw" hidden>
+    <h2>Passwort ändern</h2>
+    <form id="fPw">
+      <div class="row">
+        <label>Bisheriges Passwort<input type="password" name="alt" autocomplete="current-password" required></label>
+        <label>Neues Passwort (mind. 10 Zeichen)<input type="password" name="neu" autocomplete="new-password" minlength="10" required></label>
+      </div>
+      <button class="primary" type="submit">Passwort ändern</button>
+      <p class="msg" id="mPw" hidden></p>
+    </form>
+  </section>
+
+  <section id="secTeam" hidden>
+    <h2>Team</h2>
+    <p class="muted">Alle Personen hier sehen die Belege deiner Firma. Neue Personen bekommen ein Startpasswort, das du ihnen gibst. Sie können es danach unter „Konto“ ändern.</p>
+    <div class="wrap"><table class="tbl"><thead><tr><th>Name</th><th>E-Mail</th><th>Rolle</th><th>Zuletzt</th><th></th></tr></thead><tbody id="teamBody"></tbody></table></div>
+    <form id="fTeam" hidden style="margin-top:14px">
+      <h2>Person hinzufügen</h2>
+      <div class="row">
+        <label>Name<input name="name" autocomplete="off"></label>
+        <label>E-Mail<input name="email" type="email" autocomplete="off" required></label>
+        <label>Rolle<select name="rolle"><option value="mitglied">Mitarbeiter</option><option value="inhaber">Inhaber (darf Team verwalten)</option></select></label>
+      </div>
+      <button class="primary" type="submit">Hinzufügen</button>
+    </form>
+    <p class="msg" id="mTeam" hidden></p>
+  </section>
+
+  <section id="secKunden" hidden>
+    <h2>Kunden (nur für dich als Betreiber)</h2>
+    <p class="muted">Jeder Kunde hat sein eigenes, abgeschottetes Konto. „Gesperrt“ heißt: Anmelden geht, aber die App zeigt nur einen Hinweis. Die Daten bleiben erhalten.</p>
+    <div class="wrap"><table class="tbl"><thead><tr><th>Firma</th><th>Inhaber</th><th>Status</th><th>Bezahlt bis</th><th>Belege</th><th>Speicher</th><th>Auslesungen<br>Monat / Vormonat</th><th>ca. Kosten Monat</th><th></th></tr></thead><tbody id="kundenBody"></tbody></table></div>
+    <form id="fKunde" style="margin-top:14px">
+      <h2>Neuen Kunden anlegen</h2>
+      <div class="row">
+        <label>Firma<input name="firma" required></label>
+        <label>Name Inhaber<input name="name"></label>
+        <label>E-Mail Inhaber<input name="email" type="email" required></label>
+        <label>Bezahlt bis<input name="bezahlt_bis" type="date"></label>
+      </div>
+      <label>Notiz<input name="notiz" placeholder="z. B. Rechnung 2026-001, 99 €"></label>
+      <button class="primary" type="submit">Kunden anlegen</button>
+    </form>
+    <p class="msg" id="mKunden" hidden></p>
+  </section>
+</main>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const fmtD = d => d ? new Date(d).toLocaleDateString("de-DE") : "–";
+const fmtMB = b => (b / 1048576).toFixed(1).replace(".", ",") + " MB";
+// grobe Kostenschätzung je Monat aus Tokens (Standardpreise des Modells, USD je Mio. Tokens)
+const PREIS_IN = 5, PREIS_OUT = 25;
+const kosten = (i, o) => ((i * PREIS_IN + o * PREIS_OUT) / 1e6).toFixed(2).replace(".", ",") + " $";
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { credentials: "same-origin", headers: { "content-type": "application/json" }, ...opts });
+  const b = await r.json().catch(() => ({}));
+  if (r.status === 401) { location.href = "./"; throw new Error("Bitte anmelden."); }
+  if (!r.ok) throw new Error(b.error || "Fehler " + r.status);
+  return b;
+}
+function msg(el, text, err) { el.innerHTML = text; el.className = "msg" + (err ? " err" : ""); el.hidden = false; }
+
+let me = null;
+async function start() {
+  me = await api("/api/session/me");
+  $("#ichTxt").innerHTML = `<b>${esc(me.user)}</b> · ${esc(me.firma)} · ${me.rolle === "inhaber" ? "Inhaber" : "Mitarbeiter"}${me.admin ? " · Betreiber" : ""}`;
+  $("#secPw").hidden = !String(me.user).includes("@");
+  $("#secTeam").hidden = false;
+  await team();
+  if (me.admin) { $("#secKunden").hidden = false; await kunden(); }
+}
+
+async function team() {
+  const t = await api("/api/konto/team");
+  const inh = t.rolle === "inhaber";
+  $("#fTeam").hidden = !inh;
+  $("#teamBody").innerHTML = t.benutzer.length ? t.benutzer.map(u => `<tr>
+    <td>${esc(u.name || "–")}</td><td>${esc(u.email)}</td>
+    <td>${u.role === "inhaber" ? "Inhaber" : "Mitarbeiter"} ${u.disabled ? '<span class="pill off">gesperrt</span>' : ""}</td>
+    <td>${fmtD(u.last_login)}</td>
+    <td>${inh ? `<div class="acts"><button class="small" data-reset="${u.id}">Neues Passwort</button>${u.id !== t.ich && !u.disabled ? `<button class="small danger" data-sperr="${u.id}">Sperren</button>` : ""}</div>` : ""}</td></tr>`).join("")
+    : `<tr><td colspan="5" class="muted">Noch keine Logins mit E-Mail. ${inh ? "Füge dich selbst und dein Team unten hinzu." : ""}</td></tr>`;
+}
+
+async function kunden() {
+  const k = await api("/api/konto/kunden");
+  $("#kundenBody").innerHTML = k.kunden.map(x => `<tr>
+    <td><b>${esc(x.name)}</b>${x.notiz ? `<br><span class="muted">${esc(x.notiz)}</span>` : ""}</td>
+    <td>${esc(x.inhaber || "–")}<br><span class="muted">${x.benutzer} Login(s)</span></td>
+    <td><span class="pill ${x.status === "gesperrt" ? "off" : ""}">${x.status}</span></td>
+    <td><input type="date" value="${x.bezahlt_bis ? String(x.bezahlt_bis).slice(0, 10) : ""}" data-bis="${x.id}" style="min-width:140px"></td>
+    <td>${x.belege}</td><td>${fmtMB(x.bytes)}</td>
+    <td>${x.ai_monat} / ${x.ai_vormonat}</td><td>${kosten(x.in_monat, x.out_monat)}</td>
+    <td>${x.id === "hotel" ? "" : `<button class="small ${x.status === "gesperrt" ? "" : "danger"}" data-status="${x.id}" data-neu="${x.status === "gesperrt" ? "aktiv" : "gesperrt"}">${x.status === "gesperrt" ? "Freischalten" : "Sperren"}</button>`}</td></tr>`).join("");
+}
+
+document.addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  try {
+    if (b.dataset.reset) {
+      if (!confirmText("Neues Startpasswort erzeugen? Das alte Passwort gilt dann nicht mehr.")) return;
+      const r = await api(`/api/konto/team/${b.dataset.reset}/reset`, { method: "POST" });
+      msg($("#mTeam"), `Neues Startpasswort: <span class="pw">${esc(r.passwort)}</span><br>Bitte jetzt notieren, es wird nur einmal angezeigt.`);
+    } else if (b.dataset.sperr) {
+      if (!confirmText("Diese Person sperren? Sie kann sich dann nicht mehr anmelden.")) return;
+      await api(`/api/konto/team/${b.dataset.sperr}`, { method: "DELETE" }); await team();
+    } else if (b.dataset.status) {
+      await api(`/api/konto/kunden/${b.dataset.status}`, { method: "PATCH", body: JSON.stringify({ status: b.dataset.neu }) }); await kunden();
+    }
+  } catch (err) { msg(b.closest("section").querySelector(".msg"), esc(err.message), true); }
+});
+// Bestätigung ohne Browser-Dialog: zweimal tippen
+const armed = new WeakMap();
+function confirmText(t) { const b = document.activeElement; if (armed.get(b)) { armed.delete(b); return true; } armed.set(b, true); const old = b.textContent; b.textContent = "Wirklich? Nochmal tippen"; setTimeout(() => { if (armed.get(b)) { armed.delete(b); b.textContent = old; } }, 4000); return false; }
+
+document.addEventListener("change", async e => {
+  const i = e.target; if (!i.dataset.bis) return;
+  try { await api(`/api/konto/kunden/${i.dataset.bis}`, { method: "PATCH", body: JSON.stringify({ bezahlt_bis: i.value || null }) }); msg($("#mKunden"), "Gespeichert."); }
+  catch (err) { msg($("#mKunden"), esc(err.message), true); }
+});
+
+$("#fPw").addEventListener("submit", async e => {
+  e.preventDefault(); const f = e.target;
+  try { await api("/api/session/passwort", { method: "POST", body: JSON.stringify({ alt: f.alt.value, neu: f.neu.value }) }); f.reset(); msg($("#mPw"), "Passwort geändert."); }
+  catch (err) { msg($("#mPw"), esc(err.message), true); }
+});
+$("#fTeam").addEventListener("submit", async e => {
+  e.preventDefault(); const f = e.target;
+  try {
+    const r = await api("/api/konto/team", { method: "POST", body: JSON.stringify({ name: f.name.value, email: f.email.value, rolle: f.rolle.value }) });
+    f.reset(); await team();
+    msg($("#mTeam"), `Zugang angelegt für <b>${esc(r.email)}</b>. Startpasswort: <span class="pw">${esc(r.passwort)}</span><br>Bitte jetzt notieren, es wird nur einmal angezeigt. Anmeldung unter <b>${esc(location.origin)}</b>.`);
+  } catch (err) { msg($("#mTeam"), esc(err.message), true); }
+});
+$("#fKunde").addEventListener("submit", async e => {
+  e.preventDefault(); const f = e.target;
+  try {
+    const r = await api("/api/konto/kunden", { method: "POST", body: JSON.stringify({ firma: f.firma.value, name: f.name.value, email: f.email.value, bezahlt_bis: f.bezahlt_bis.value, notiz: f.notiz.value }) });
+    f.reset(); await kunden();
+    msg($("#mKunden"), `Kunde angelegt. Zugang: <b>${esc(r.email)}</b>, Startpasswort: <span class="pw">${esc(r.passwort)}</span><br>Bitte jetzt notieren und dem Kunden geben. Anmeldung unter <b>${esc(location.origin)}</b>.`);
+  } catch (err) { msg($("#mKunden"), esc(err.message), true); }
+});
+$("#btnLogout").addEventListener("click", async () => { await fetch("/api/session/logout", { method: "POST" }); location.href = "./"; });
+
+start().catch(err => { $("#ichTxt").textContent = err.message; });
+</script>
+</body>
+</html>
