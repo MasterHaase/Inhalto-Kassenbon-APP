@@ -5,7 +5,7 @@
 // DELETE /api/files/:id             Datei löschen
 // GET    /api/files                 Speicherbelegung
 import type { Config, Context } from "@netlify/functions";
-import { holen, ablegen } from "../lib/speicher.mts";
+import { holen, ablegen, eu, alt } from "../lib/speicher.mts";
 import { dbx } from "../lib/db.mts";
 import { randomBytes, timingSafeEqual, createHash } from "node:crypto";
 import { readSession, userFromToken, json, unauthorized, sameOrigin, gesperrt, LEGACY_TENANT } from "../lib/auth.mts";
@@ -35,6 +35,25 @@ export default async (req: Request, context: Context) => {
   const tenant = who ? who.tenant : (req.headers.get("x-tenant") || LEGACY_TENANT);
   const db = dbx();
   const { id, n } = context.params;
+
+  // Prüfung: fehlen Bilddateien zu Belegen? (GET /api/files?pruefen=1, nur lesend)
+  if (!id && req.method === "GET" && new URL(req.url).searchParams.get("pruefen")) {
+    const belege = await db.sql`SELECT id, data FROM docs WHERE tenant_id = ${tenant} AND col = 'belege' AND NOT deleted`;
+    const refs = new Map<string, string>();
+    for (const b of belege) for (const k of [...(b.data?.bildIds || []), b.data?.originalId]) if (k) refs.set(String(k), b.id);
+    const ids = [...refs.keys()], hex = ids.filter(x => ID_RE.test(x)), dbIds = ids.filter(x => x.startsWith("db:"));
+    const rows = hex.length ? await db.sql`SELECT id, tenant_id, complete, deleted_at, parts, in_eu FROM files WHERE id = ANY(${hex})` : [];
+    const by = new Map(rows.map((r: any) => [r.id, r]));
+    const ohneZeile = hex.filter(x => !by.has(x)), fremd = rows.filter((r: any) => r.tenant_id !== tenant), geloescht = rows.filter((r: any) => r.deleted_at), unvollst = rows.filter((r: any) => !r.complete);
+    const stich = rows.filter((r: any) => r.tenant_id === tenant && !r.deleted_at && r.complete).slice(0, 15);
+    let euOk = 0, altOk = 0, keiner = 0;
+    for (const r of stich) { if (await eu().getMetadata(r.id)) euOk++; else if (await alt().getMetadata(r.id)) altOk++; else keiner++; }
+    const bilder = dbIds.length ? await db.sql`SELECT COUNT(*) AS n FROM docs WHERE tenant_id = ${tenant} AND col = 'bilder' AND id = ANY(${dbIds.map(x => x.slice(3))}) AND NOT deleted` : [{ n: 0 }];
+    const alleFiles = await db.sql`SELECT tenant_id, COUNT(*) AS n FROM files WHERE deleted_at IS NULL GROUP BY tenant_id`;
+    return json({ tenant, belege: belege.length, verweise: ids.length, dateiVerweise: hex.length, ohneZeile: ohneZeile.length, beispielOhneZeile: ohneZeile.slice(0, 3),
+      fremderMandant: fremd.length, geloescht: geloescht.length, unvollstaendig: unvollst.length, sonstigeKennung: ids.length - hex.length - dbIds.length,
+      dbBilder: dbIds.length, dbBilderVorhanden: Number(bilder[0].n), stichprobe: { geprueft: stich.length, euOk, altOk, keiner }, dateienJeMandant: alleFiles });
+  }
 
   if (!id && req.method === "GET") {
     const r = await db.sql`SELECT COALESCE(SUM(size),0) AS bytes, COUNT(*) AS files FROM files WHERE complete AND deleted_at IS NULL AND tenant_id = ${tenant}`;
