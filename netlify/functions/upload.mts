@@ -18,6 +18,24 @@ function sniff(b: Uint8Array): string | null {
   return null;
 }
 
+// Bildmaße aus dem Dateikopf (nur fürs Protokoll)
+function masse(b: Uint8Array, type: string): { w?: number; h?: number } {
+  try {
+    const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+    if (type === "image/png") return { w: v.getUint32(16), h: v.getUint32(20) };
+    if (type === "image/jpeg") {
+      let i = 2;
+      while (i < b.length - 9) {
+        if (b[i] !== 0xff) { i++; continue; }
+        const m = b[i + 1];
+        if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return { h: v.getUint16(i + 5), w: v.getUint16(i + 7) };
+        i += 2 + v.getUint16(i + 2);
+      }
+    }
+  } catch {}
+  return {};
+}
+
 export default async (req: Request, context: Context) => {
   if (req.method !== "POST") return json({ error: "Bitte per POST senden." }, 405);
   const who = (await userFromToken(req)) || (await readSession(context));
@@ -30,6 +48,7 @@ export default async (req: Request, context: Context) => {
   const type = sniff(buf);
   if (!type || !TYPES[type]) return json({ error: "Nur Fotos (JPEG, PNG, HEIC) oder PDF." }, 415);
 
+  console.log("upload", type, buf.byteLength, JSON.stringify(masse(buf, type)));
   const id = randomBytes(16).toString("hex");
   await ablegen(id, buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer);
   const db = dbx();
