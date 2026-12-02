@@ -1901,8 +1901,8 @@ async function erSpeichern(){ const m=$("#erMsg");
   if (body.email && !j.email) throw new Error("Die E-Mail-Adresse ist ungültig.");
   await ladeMailInfo(); erPushHinweis(); }
 $("#erSave").onclick=async()=>{ const m=$("#erMsg"), b=$("#erSave"); b.disabled=true;
-  try { await erSpeichern(); m.textContent=$("#erAktiv").checked?`Gespeichert. Erinnerung ${$("#erRhythmus").value==="taeglich"?"täglich":"jeden "+$("#erTag").selectedOptions[0].text} um ${$("#erStunde").value} Uhr.`:"Gespeichert. Erinnerung ist aus."; }
-  catch(e){ m.textContent="Nicht gespeichert: "+(e?.message||e); } finally { m.hidden=false; b.disabled=false; } };
+  try { await erSpeichern(); erdlg.close(); toast($("#erAktiv").checked?`Erinnerung gespeichert: ${$("#erRhythmus").value==="taeglich"?"täglich":"jeden "+$("#erTag").selectedOptions[0].text} um ${$("#erStunde").value} Uhr.`:"Erinnerung ist ausgeschaltet."); }
+  catch(e){ m.textContent="Nicht gespeichert: "+(e?.message||e); m.hidden=false; } finally { b.disabled=false; } };
 $("#erTest").onclick=async()=>{ const m=$("#erMsg"), b=$("#erTest"); b.disabled=true; m.hidden=false; m.textContent="Wird gesendet …";
   try { await erSpeichern(); const r=await fetch("/api/mail/test",{method:"POST"}); const j=await r.json(); if(!r.ok) throw new Error(j.error||r.status); m.textContent=`Test: ${j.ergebnis}. Inhalt: ${j.kurz}`; }
   catch(e){ m.textContent="Test fehlgeschlagen: "+(e?.message||e); } finally { b.disabled=false; } };
