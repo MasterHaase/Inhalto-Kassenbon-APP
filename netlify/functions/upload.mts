@@ -1,7 +1,8 @@
 // Eingang für den iPhone-Kurzbefehl: Bild oder PDF hochladen, die App liest es beim nächsten Öffnen aus.
 // POST /api/upload   Kopf: Authorization: Bearer kb_…   Body: die Datei (JPEG, PNG, HEIC oder PDF)
 import type { Config, Context } from "@netlify/functions";
-import { ablegen } from "../lib/speicher.mts";
+import { ablegen, holen } from "../lib/speicher.mts";
+import { createHash } from "node:crypto";
 import { dbx } from "../lib/db.mts";
 import { randomBytes } from "node:crypto";
 import { userFromToken, readSession, json, unauthorized, gesperrt } from "../lib/auth.mts";
@@ -51,13 +52,19 @@ export default async (req: Request, context: Context) => {
   console.log("upload", type, buf.byteLength, JSON.stringify(masse(buf, type)));
   const id = randomBytes(16).toString("hex");
   await ablegen(id, buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer);
+  // Prüfen, ob die Datei vollständig und unverändert gespeichert wurde
+  const sha = (x: Uint8Array) => createHash("sha256").update(x).digest("hex").slice(0, 8);
+  const zur = await holen(id);
+  const pruef = zur ? (zur.byteLength === buf.byteLength && sha(new Uint8Array(zur)) === sha(buf) ? "gespeichert ok" : `gespeichert ABWEICHEND ${zur.byteLength}`) : "gespeichert FEHLT";
+  const ende = type === "image/jpeg" ? (buf[buf.length - 2] === 0xff && buf[buf.length - 1] === 0xd9 ? "Ende ok" : "Ende FEHLT") : "";
+  console.log("upload-pruef", pruef, ende, sha(buf));
   const db = dbx();
   await db.sql`INSERT INTO files (id, type, size, parts, complete, created_by, tenant_id) VALUES (${id}, ${type}, ${buf.byteLength}, 1, TRUE, ${user}, ${who.tenant})`;
   const name = (new URL(req.url).searchParams.get("name") || `Kurzbefehl.${TYPES[type]}`).replace(/[^\w.\- äöüÄÖÜß]/g, "").slice(0, 80);
   const doc = { fileId: id, type, name, von: who.name, erstellt: Date.now(), bytes: buf.byteLength, ...masse(buf, type) };
   const docId = randomBytes(10).toString("hex");
   await db.sql`INSERT INTO docs (tenant_id, col, id, data, updated_by) VALUES (${who.tenant}, 'eingang', ${docId}, ${JSON.stringify(doc)}::jsonb, ${user})`;
-  const m = masse(buf, type), fmt = `${TYPES[type].toUpperCase()}${m.w ? `, ${m.w}×${m.h}` : ""}, ${(buf.byteLength / 1048576).toFixed(1)} MB`;
+  const m = masse(buf, type), fmt = `${TYPES[type].toUpperCase()}${m.w ? `, ${m.w}×${m.h}` : ""}, ${(buf.byteLength / 1048576).toFixed(1)} MB, ${pruef}${ende ? ", " + ende : ""}, ${sha(buf)}`;
   return json({ ok: true, nachricht: `Beleg ist angekommen (${fmt}). Er wird beim Öffnen der App ausgelesen.`, format: fmt });
 };
 
