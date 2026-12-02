@@ -54,7 +54,22 @@
   const W = 160; // Analysebreite
   const work = document.createElement("canvas"), wctx = work.getContext("2d", { willReadFrequently: true });
 
+  // Auslöse-Ton wie bei der Kamera (per Web Audio erzeugt, keine Datei nötig). iOS erlaubt Ton erst nach einem Antippen, daher beim Start freischalten.
+  let actx = null;
+  function tonAn() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === "suspended") actx.resume(); const b = actx.createBuffer(1, 1, 22050), s = actx.createBufferSource(); s.buffer = b; s.connect(actx.destination); s.start(0); } catch (e) {} }
+  function klick() {
+    try {
+      if (!actx) return; const t = actx.currentTime, sr = actx.sampleRate;
+      const mk = (at, len, vol) => { const n = Math.floor(sr * len), b = actx.createBuffer(1, n, sr), d = b.getChannelData(0);
+        for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
+        const src = actx.createBufferSource(), g = actx.createGain(), f = actx.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = 2500; f.Q.value = 0.8;
+        g.gain.value = vol; src.buffer = b; src.connect(f); f.connect(g); g.connect(actx.destination); src.start(t + at); };
+      mk(0, 0.045, 0.9); mk(0.07, 0.06, 0.7); // „klick-klack“ wie ein Kameraverschluss
+    } catch (e) {}
+  }
+
   async function start() {
+    tonAn();
     el.hidden = false; n = 0; cnt.textContent = "0 Bons"; thumbs.innerHTML = ""; armed = true; still = 0; prev = null; prevGray = null;
     msg.textContent = "Kamera wird gestartet …";
     try {
@@ -155,7 +170,7 @@
         sx = Math.max(0, Math.floor((r.x - mx) * k)); sy = Math.max(0, Math.floor((r.y - my) * k));
         sw = Math.min(vw - sx, Math.ceil((r.w + 2 * mx) * k)); sh = Math.min(vh - sy, Math.ceil((r.h + 2 * my) * k)); }
       const c = document.createElement("canvas"); c.width = sw; c.height = sh; c.getContext("2d").drawImage(video, sx, sy, sw, sh, 0, 0, sw, sh);
-      flash.classList.add("on"); setTimeout(() => flash.classList.remove("on"), 60); try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
+      klick(); flash.classList.add("on"); setTimeout(() => flash.classList.remove("on"), 60); try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
       const blob = await new Promise(res => c.toBlob(res, "image/jpeg", 0.9)); if (!blob) return;
       n++; cnt.textContent = n === 1 ? "1 Bon" : n + " Bons";
       const im = document.createElement("img"); im.src = URL.createObjectURL(blob); thumbs.prepend(im); while (thumbs.children.length > 4) thumbs.lastChild.remove();
