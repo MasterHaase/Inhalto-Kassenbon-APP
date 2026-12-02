@@ -350,7 +350,7 @@ dialog::backdrop{background:rgba(10,20,16,.55)}
     <p class="status" id="exStatus"></p>
     <div class="exnew" id="exMailBox" hidden><button class="btn primary" type="button" id="exSend" hidden>Jetzt per E-Mail senden</button><button class="btn" type="button" id="exMail">Als E-Mail-Entwurf herunterladen</button><label><input type="checkbox" id="exMailImgs" checked> Belegbilder mitschicken (verkleinert)</label><span class="hint" id="exMailTxt" style="margin:0;flex-basis:100%"></span></div>
     <p class="exinfo" id="exInfo"><span id="exInfoTxt"></span><button class="btn small ghost" type="button" id="exMarkAll">Alle als exportiert markieren</button></p>
-    <button class="btn small" type="button" id="btnDatev">DATEV-Einstellungen (Kontenrahmen, Konten, Berater-Nr.)</button>
+    <button class="btn small" type="button" id="btnDatev">DATEV-Einstellungen (Kontenrahmen, Konten, Berater-Nr.)</button> <button class="btn small" type="button" id="btnKbApi">Kassenbuch-Schnittstelle (API)</button>
     <button class="btn small ghost" type="button" id="btnBildPruef">Bilder prüfen</button> <button class="btn small ghost" type="button" id="btnBildZu">Alte Bilder zuordnen</button><pre class="hint" id="bildPruef" hidden style="white-space:pre-wrap;user-select:all"></pre>
     <p class="notice">Hinweis: Diese App bereitet Belege für DATEV vor. Sie ist selbst kein GoBD-konformes Kassenbuch. Das Kassenbuch wird in der Hotelsoftware geführt. Belegnummern werden beim Export je Monat nach Datum vergeben. Nachgereichte Belege bekommen danach die nächste freie Nummer, bereits exportierte behalten ihre.</p>
   </section>
@@ -484,6 +484,39 @@ dialog::backdrop{background:rgba(10,20,16,.55)}
       <p class="hint" id="erMsg" hidden></p>
     </div>
     <div class="dfoot"><button class="btn ghost" type="button" id="erTest">Jetzt testen</button><span class="sp"></span><button class="btn primary" type="button" id="erSave">Speichern</button></div>
+  </div>
+</dialog>
+<dialog id="kadlg">
+  <div class="dlg">
+    <div class="dhead"><h3>Kassenbuch-Schnittstelle</h3><button class="iconbtn" type="button" id="kaClose" aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="dbody">
+      <p class="hint">Hier verbindest du die App mit deinem Kassenbuch-Programm. Dann gehen die Bar-Buchungen eines Monats per Knopfdruck direkt dorthin, statt sie abzutippen. Die Adresse und den Schlüssel bekommst du vom Anbieter deines Kassenbuchs. Schlüssel werden verschlüsselt gespeichert und nie wieder angezeigt.</p>
+      <div id="kaListe"></div>
+      <div id="kaNeuBox">
+        <h4 style="margin:14px 0 6px">Schnittstelle hinzufügen</h4>
+        <div class="form">
+          <div class="fld"><label for="kaName">Name</label><input id="kaName" maxlength="80" placeholder="z. B. Hotelsoftware"></div>
+          <div class="fld"><label for="kaTyp">Art</label><select id="kaTyp"></select></div>
+          <div class="fld" style="grid-column:1/-1"><label for="kaUrl">Adresse (URL)</label><input id="kaUrl" type="url" placeholder="https://…" maxlength="500"></div>
+          <div class="fld"><label for="kaAuth">Anmeldung</label><select id="kaAuth"><option value="keine">Keine</option><option value="bearer">API-Schlüssel (Bearer-Token)</option><option value="header">API-Schlüssel in eigenem Header</option><option value="basic">Benutzer und Passwort</option></select></div>
+          <div class="fld" id="kaAuthNameBox" hidden><label for="kaAuthName" id="kaAuthNameLbl">Header-Name</label><input id="kaAuthName" maxlength="80" placeholder="X-API-Key"></div>
+          <div class="fld" id="kaGeheimBox" hidden><label for="kaGeheim" id="kaGeheimLbl">Schlüssel</label><input id="kaGeheim" type="password" autocomplete="off" maxlength="2000"></div>
+        </div>
+        <p class="hint" style="margin-top:8px">Weitere Kassenbuch-Programme mit fertiger Anbindung folgen. Bis dahin funktioniert jedes Programm, das Daten per HTTPS im JSON-Format annimmt.</p>
+        <details class="hint"><summary>Datenformat für Programmierer</summary><pre style="white-space:pre-wrap;font-size:12px">POST (JSON), Content-Type: application/json
+{ "format": "inhalto.kassenbuch.v1", "test": false,
+  "firma": "…", "monat": "2026-11", "erstellt": "2026-12-02T19:00:00Z",
+  "gegenkonto": "363000",
+  "summen": { "ausgaben": 123.45, "privatentnahmen": 0, "einlagen": 0 },
+  "buchungen": [ { "datum": "2026-11-03", "belegNr": "202611-001", "bonNr": "4711",
+     "haendler": "Lidl", "art": "Ausgabe", "text": "Wareneinkauf (Artikel 200)",
+     "konto": "363000", "gegenkonto": "100000", "betrag": 12.34, "zahlart": "bar",
+     "belegId": "…", "kontierung": [ { "konto": "540000", "satz": 7, "betrag": 12.34, "kategorie": "Lebensmittel" } ] } ] }
+Erwartete Antwort: HTTP 2xx. Beim Test ist "test": true und "buchungen" leer.</pre></details>
+      </div>
+      <p class="hint" id="kaMsg" hidden></p>
+    </div>
+    <div class="dfoot"><span class="sp"></span><button class="btn primary" type="button" id="kaAdd">Hinzufügen</button></div>
   </div>
 </dialog>
 <dialog id="kdlg">
@@ -1906,6 +1939,46 @@ $("#erSave").onclick=async()=>{ const m=$("#erMsg"), b=$("#erSave"); b.disabled=
 $("#erTest").onclick=async()=>{ const m=$("#erMsg"), b=$("#erTest"); b.disabled=true; m.hidden=false; m.textContent="Wird gesendet …";
   try { await erSpeichern(); const r=await fetch("/api/mail/test",{method:"POST"}); const j=await r.json(); if(!r.ok) throw new Error(j.error||r.status); m.textContent=`Test: ${j.ergebnis}. Inhalt: ${j.kurz}`; }
   catch(e){ m.textContent="Test fehlgeschlagen: "+(e?.message||e); } finally { b.disabled=false; } };
+// Kassenbuch-Schnittstelle (API)
+const kadlg=$("#kadlg"); let kaDaten=null;
+const kaEsc=t=>String(t??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const kaMsg=(t)=>{ const m=$("#kaMsg"); m.textContent=t; m.hidden=!t; };
+function kaAuthSicht(){ const a=$("#kaAuth").value; $("#kaAuthNameBox").hidden=!(a==="header"||a==="basic"); $("#kaGeheimBox").hidden=a==="keine";
+  $("#kaAuthNameLbl").textContent=a==="basic"?"Benutzer":"Header-Name"; $("#kaAuthName").placeholder=a==="basic"?"":"X-API-Key"; $("#kaGeheimLbl").textContent=a==="basic"?"Passwort":"Schlüssel"; }
+$("#kaAuth").onchange=kaAuthSicht;
+function kaBuchungen(){ const kb=kbList(numbered()); const {tot}=kbRows(kb); const out=[];
+  for (const b of kb) for (const z of kbZeilen(b)) out.push({datum:b.datum||null, belegNr:b.nr||null, bonNr:b.belegnummer||null, haendler:b.haendler||"", art:z.art, text:z.kat||"", konto:z.konto||null, gegenkonto:z.gegen||null, betrag:z.brutto, zahlart:b.zahlart||null, belegId:b.id,
+    kontierung:kontRows(b).map(r=>({konto:r.konto||null, satz:r.satz??null, betrag:r.brutto, kategorie:r.kat||""}))});
+  return {buchungen:out, summen:{ausgaben:r2e(tot.aus), privatentnahmen:r2e(tot.ent), einlagen:r2e(tot.ein)}, gegenkonto:kto(datevCfg.vkKasse||datevCfg.kasse)||null}; }
+async function kaLaden(){ const l=$("#kaListe"); l.textContent="Wird geladen …";
+  try { const r=await fetch("/api/kassenbuch/liste"); kaDaten=await r.json(); if(!r.ok) throw new Error(kaDaten.error||r.status); }
+  catch(e){ l.textContent="Konnte nicht geladen werden: "+(e?.message||e); return; }
+  $("#kaTyp").innerHTML=Object.entries(kaDaten.typen).map(([k,v])=>`<option value="${k}">${kaEsc(v)}</option>`).join("")+'<option disabled>Weitere Programme folgen</option>';
+  $("#kaNeuBox").hidden=!kaDaten.darfAendern; $("#kaAdd").hidden=!kaDaten.darfAendern;
+  const v=kaDaten.verbindungen; const n=kbList(numbered()).length;
+  l.innerHTML = v.length ? v.map(x=>`<div class="card" style="padding:10px;margin:8px 0;border:1px solid var(--line,#ddd);border-radius:10px">
+    <b>${kaEsc(x.name)}</b> <span class="hint">${kaEsc(x.url)}${x.secret_ende?` · Schlüssel …${kaEsc(x.secret_ende)}`:""}</span>
+    ${x.letzter_status?`<div class="hint" style="margin:4px 0 0">Zuletzt: ${kaEsc(x.letzter_status)}</div>`:""}
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn small" type="button" data-ka="senden" data-id="${x.id}" ${n?"":"disabled"}>${mLabel(curM)} senden (${n} Belege)</button><button class="btn small ghost" type="button" data-ka="test" data-id="${x.id}">Verbindung testen</button>${kaDaten.darfAendern?`<button class="btn small ghost" type="button" data-ka="loeschen" data-id="${x.id}">Löschen</button>`:""}</div></div>`).join("")
+    : '<p class="hint">Noch keine Schnittstelle eingerichtet.</p>'; }
+$("#btnKbApi").onclick=async()=>{ kaMsg(""); $("#kaName").value=""; $("#kaUrl").value=""; $("#kaAuth").value="bearer"; $("#kaAuthName").value=""; $("#kaGeheim").value=""; kaAuthSicht(); kadlg.showModal(); await kaLaden(); };
+$("#kaClose").onclick=()=>kadlg.close();
+$("#kaAdd").onclick=async()=>{ const b=$("#kaAdd"); b.disabled=true;
+  try { const r=await fetch("/api/kassenbuch/neu",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:$("#kaName").value, typ:$("#kaTyp").value, url:$("#kaUrl").value, auth_art:$("#kaAuth").value, auth_name:$("#kaAuthName").value, geheim:$("#kaGeheim").value})});
+    const j=await r.json(); if(!r.ok) throw new Error(j.error||r.status); $("#kaGeheim").value=""; $("#kaName").value=""; $("#kaUrl").value=""; kaMsg("Hinzugefügt. Drück „Verbindung testen“, um sie zu prüfen."); await kaLaden(); }
+  catch(e){ kaMsg("Nicht hinzugefügt: "+(e?.message||e)); } finally { b.disabled=false; } };
+$("#kaListe").onclick=async e=>{ const btn=e.target.closest("[data-ka]"); if(!btn) return; const id=btn.dataset.id, a=btn.dataset.ka;
+  if (a==="loeschen" && !btn.classList.contains("armed")){ btn.classList.add("armed"); btn.textContent="Wirklich löschen?"; return; }
+  btn.disabled=true; kaMsg(a==="senden"?"Wird gesendet …":a==="test"?"Wird getestet …":"");
+  try { let r;
+    if (a==="loeschen") r=await fetch(`/api/kassenbuch/loeschen/${id}`,{method:"DELETE"});
+    else if (a==="test") r=await fetch(`/api/kassenbuch/test/${id}`,{method:"POST"});
+    else r=await fetch(`/api/kassenbuch/senden/${id}`,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({monat:curM, ...kaBuchungen()})});
+    const j=await r.json();
+    if (a==="loeschen"){ if(!r.ok) throw new Error(j.error||r.status); kaMsg("Gelöscht."); }
+    else if (a==="test") kaMsg(j.ok?`Verbindung funktioniert (${j.status}).`:`Test fehlgeschlagen: ${j.status||j.error}`);
+    else kaMsg(j.ok?`${j.anzahl} Buchungen für ${mLabel(curM)} gesendet.`:`Senden fehlgeschlagen: ${j.status||j.error}`);
+  } catch(err){ kaMsg("Fehler: "+(err?.message||err)); } finally { await kaLaden(); } };
 // Kurzbefehl-Dialog
 const scdlg=$("#scdlg");
 $("#btnShortcut").onclick=()=>{ $("#scUrl").value=location.origin+"/api/upload"; $("#scTokBox").hidden=true; $("#scMsg").hidden=true; scdlg.showModal(); };
