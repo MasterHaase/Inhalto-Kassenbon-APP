@@ -137,7 +137,8 @@
         <img src="logo.svg" alt="" width="56" height="56">
         <h1>Inhalto Kassenbon-App</h1>
         <label>E-Mail oder Name<input name="name" autocomplete="username" autocapitalize="none" inputmode="email" required></label>
-        <label>Passwort<input name="password" type="password" autocomplete="current-password" required></label>
+        <label class="kbl-pw">Passwort<input name="password" type="password" autocomplete="current-password" required></label>
+        <label class="kbl-code" hidden>Code aus der Authenticator-App<input name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="123456"></label>
         <p class="kbl-err" hidden></p>
         <button type="submit">Anmelden</button>
         <p class="kbl-buy">Noch keinen Zugang? <a href="kaufen.html">App kaufen</a></p></form>`;
@@ -146,9 +147,16 @@
         ev.preventDefault(); const f = ev.target; const err = el.querySelector(".kbl-err"); err.hidden = true;
         const btn = f.querySelector("button"); btn.disabled = true;
         try {
-          const r = await fetch("/api/session/login", jsonOpts("POST", { name: f.name.value, password: f.password.value }));
+          const zweiter = !!el.dataset.ticket;
+          const r = zweiter
+            ? await fetch("/api/session/login2", jsonOpts("POST", { ticket: el.dataset.ticket, code: f.code.value }))
+            : await fetch("/api/session/login", jsonOpts("POST", { name: f.name.value, password: f.password.value }));
           const b = await r.json().catch(() => ({}));
-          if (!r.ok) throw new Error(b.error || "Anmeldung fehlgeschlagen.");
+          if (!r.ok) { if (zweiter && r.status === 401 && /abgelaufen/.test(b.error || "")) { delete el.dataset.ticket; el.querySelector(".kbl-code").hidden = true; el.querySelector(".kbl-pw").hidden = false; f.name.closest("label").hidden = false; f.code.required = false; } throw new Error(b.error || "Anmeldung fehlgeschlagen."); }
+          if (b.mfa && b.ticket) { // Passwort stimmt, jetzt der Code
+            el.dataset.ticket = b.ticket; f.name.closest("label").hidden = true; el.querySelector(".kbl-pw").hidden = true;
+            const c = el.querySelector(".kbl-code"); c.hidden = false; f.code.required = true; f.code.value = ""; f.code.focus(); btn.textContent = "Bestätigen"; return;
+          }
           window.kbUser = b.user; window.kbMe = b; el.remove(); if (b.gesperrt) { showBlocked(); return; } loginResolve(); for (const f2 of feeds.values()) f2.sync();
         } catch (e) { err.textContent = e.message; err.hidden = false; } finally { btn.disabled = false; }
       });

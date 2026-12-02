@@ -5,7 +5,7 @@
 // POST /api/kauf/webhook                          → Ereignisse von Stripe (Signatur geprüft)
 // GET  /api/kauf/info                             → ob der Kauf eingerichtet ist (für die Startseite)
 import type { Config, Context } from "@netlify/functions";
-import { getDatabase } from "@netlify/database";
+import { dbx } from "../lib/db.mts";
 import { json, readSession, setSessionCookie, sameOrigin, forbidden, unauthorized, hashPassword, newPassword, newId, normEmail, validEmail } from "../lib/auth.mts";
 import { stripe, stripeReady, verifyWebhook, seal, unseal, periodEnd } from "../lib/stripe.mts";
 
@@ -13,7 +13,7 @@ const origin = (req: Request) => new URL(req.url).origin;
 
 export default async (req: Request, context: Context) => {
   const aktion = context.params.aktion;
-  const db = getDatabase();
+  const db = dbx();
 
   if (aktion === "info" && req.method === "GET") return json({ bereit: stripeReady() });
 
@@ -63,7 +63,7 @@ export default async (req: Request, context: Context) => {
     const pw = unseal(k.pw_enc);
     await db.sql`UPDATE kauf SET pw_enc = NULL WHERE session_id = ${sid}`;
     if (Date.now() - new Date(k.created_at).getTime() > 48 * 3600e3) return json({ bereit: true, email: k.email, schonAbgeholt: true });
-    setSessionCookie(context, k.user_id);
+    await setSessionCookie(context, k.user_id);
     return json({ bereit: true, email: k.email, passwort: pw });
   }
 

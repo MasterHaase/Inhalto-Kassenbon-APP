@@ -6,7 +6,7 @@
 // DELETE /api/db/:col/:id                      löschen
 // POST   /api/db/:col/_import                  viele Dokumente auf einmal (Datenübernahme)
 import type { Config, Context } from "@netlify/functions";
-import { getDatabase } from "@netlify/database";
+import { dbx } from "../lib/db.mts";
 import { timingSafeEqual, createHash } from "node:crypto";
 import { readSession, json, unauthorized, sameOrigin, gesperrt, LEGACY_TENANT } from "../lib/auth.mts";
 
@@ -44,7 +44,7 @@ export default async (req: Request, context: Context) => {
   if (who?.gesperrt) return gesperrt();
   const user = who ? who.uid : "import";
   const tenant = who ? who.tenant : (req.headers.get("x-tenant") || LEGACY_TENANT);
-  const db = getDatabase();
+  const db = dbx();
 
   if (!id) {
     if (req.method !== "GET") return json({ error: "Methode nicht erlaubt." }, 405);

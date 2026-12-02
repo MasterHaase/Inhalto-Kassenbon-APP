@@ -47,8 +47,30 @@ button.danger{color:var(--warn)}
     <h2>Angemeldet</h2>
     <p id="ichTxt" class="muted">Wird geladen …</p>
     <p id="aboTxt" class="muted" hidden></p>
-    <div class="acts"><button type="button" id="btnAbo" hidden>Abo und Rechnungen</button><button type="button" id="btnLogout">Abmelden</button></div>
+    <div class="acts"><button type="button" id="btnAbo" hidden>Abo und Rechnungen</button><button type="button" id="btnLogout">Abmelden</button><button type="button" id="btnUeberall">Auf allen Geräten abmelden</button></div>
     <p class="msg err" id="mAbo" hidden></p>
+  </section>
+
+  <section id="secMfa" hidden>
+    <h2>Zwei-Faktor-Anmeldung</h2>
+    <p class="muted" id="mfaTxt"></p>
+    <div id="mfaAus" hidden>
+      <p class="muted">Beim Anmelden wird zusätzlich ein 6-stelliger Code aus einer Authenticator-App abgefragt (z. B. Google Authenticator, Microsoft Authenticator oder die Passwörter-App auf dem iPhone). So kommt niemand mit einem gestohlenen Passwort allein an deine Belege.</p>
+      <button class="primary" type="button" id="btnMfaStart">Einrichten</button>
+    </div>
+    <div id="mfaSetup" hidden>
+      <ol class="muted" style="padding-left:20px;margin:0 0 10px">
+        <li>Authenticator-App öffnen und „Konto hinzufügen“ bzw. „QR-Code scannen“ wählen.</li>
+        <li>Diesen QR-Code scannen. Am Handy selbst: Schlüssel unten kopieren und von Hand eingeben.</li>
+        <li>Den 6-stelligen Code aus der App hier eingeben.</li></ol>
+      <div id="mfaQr" style="background:#fff;display:inline-block;padding:8px;border-radius:8px"></div>
+      <p class="muted">Schlüssel: <span class="pw" id="mfaSecret"></span></p>
+      <form id="fMfa" class="row" style="align-items:end"><label>Code aus der App<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" required></label><button class="primary" type="submit">Bestätigen und einschalten</button></form>
+    </div>
+    <div id="mfaAn" hidden>
+      <form id="fMfaAus" class="row" style="align-items:end"><label>Zum Ausschalten aktuellen Code eingeben<input name="code" autocomplete="one-time-code" required></label><button type="submit" class="danger">Ausschalten</button></form>
+    </div>
+    <p class="msg" id="mMfa" hidden></p>
   </section>
 
   <section id="secPw" hidden>
@@ -96,7 +118,20 @@ button.danger{color:var(--warn)}
     </form>
     <p class="msg" id="mKunden" hidden></p>
   </section>
+
+  <section id="secSich" hidden>
+    <h2>Datensicherung (alle Kunden)</h2>
+    <p class="muted">Jede Nacht um 3:30 Uhr werden alle Firmen gesichert (in Frankfurt). Tägliche Stände bleiben 35 Tage, der Stand vom Monatsersten 13 Monate. Gelöschte Bilder bleiben 30 Tage im Papierkorb. „Wiederherstellen“ holt alle Belege einer Firma vom gewählten Tag zurück; was danach neu dazukam, bleibt erhalten.</p>
+    <div class="row" style="align-items:end">
+      <label>Stand vom<select id="sichTag"></select></label>
+      <label>Firma<select id="sichFirma"></select></label>
+    </div>
+    <div class="acts"><button type="button" id="btnSichLaden">Herunterladen</button><button type="button" id="btnSichWieder" class="danger">Wiederherstellen</button><button type="button" id="btnSichJetzt">Jetzt sichern</button></div>
+    <div class="wrap" style="margin-top:12px"><table class="tbl"><thead><tr><th>Start</th><th>Ergebnis</th></tr></thead><tbody id="sichLog"></tbody></table></div>
+    <p class="msg" id="mSich" hidden></p>
+  </section>
 </main>
+<script src="lib/qrcode.js"></script>
 <script>
 "use strict";
 const $ = s => document.querySelector(s);
@@ -120,10 +155,11 @@ let me = null;
 async function start() {
   me = await api("/api/session/me");
   $("#ichTxt").innerHTML = `<b>${esc(me.user)}</b> · ${esc(me.firma)} · ${me.rolle === "inhaber" ? "Inhaber" : "Mitarbeiter"}${me.admin ? " · Betreiber" : ""}`;
-  $("#secPw").hidden = !String(me.user).includes("@");
+  $("#secPw").hidden = !me.emailLogin;
+  mfaZeigen();
   $("#secTeam").hidden = false;
   await team();
-  if (me.admin) { $("#secKunden").hidden = false; await kunden(); }
+  if (me.admin) { $("#secKunden").hidden = false; await kunden(); $("#secSich").hidden = false; await sicherung(); }
 }
 
 async function team() {
@@ -149,7 +185,8 @@ async function kunden() {
     <td><input type="date" value="${x.bezahlt_bis ? String(x.bezahlt_bis).slice(0, 10) : ""}" data-bis="${x.id}" style="min-width:140px"></td>
     <td>${x.belege}</td><td>${fmtMB(x.bytes)}</td>
     <td>${x.ai_monat} / ${x.ai_vormonat}</td><td>${kosten(x.in_monat, x.out_monat)}</td>
-    <td>${x.id === "hotel" ? "" : `<button class="small ${x.status === "gesperrt" ? "" : "danger"}" data-status="${x.id}" data-neu="${x.status === "gesperrt" ? "aktiv" : "gesperrt"}">${x.status === "gesperrt" ? "Freischalten" : "Sperren"}</button>`}</td></tr>`).join("");
+    <td><div class="acts">${x.id === "hotel" ? "" : `<button class="small ${x.status === "gesperrt" ? "" : "danger"}" data-status="${x.id}" data-neu="${x.status === "gesperrt" ? "aktiv" : "gesperrt"}">${x.status === "gesperrt" ? "Freischalten" : "Sperren"}</button>`}${x.inhaber ? `<button class="small" data-kreset="${x.id}" title="Neues Startpasswort für den Inhaber, Zwei-Faktor wird ausgeschaltet">Zugang zurücksetzen</button>` : ""}</div></td></tr>`).join("");
+  $("#sichFirma").innerHTML = k.kunden.map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("");
 }
 
 document.addEventListener("click", async e => {
@@ -162,6 +199,10 @@ document.addEventListener("click", async e => {
     } else if (b.dataset.sperr) {
       if (!confirmText("Diese Person sperren? Sie kann sich dann nicht mehr anmelden.")) return;
       await api(`/api/konto/team/${b.dataset.sperr}`, { method: "DELETE" }); await team();
+    } else if (b.dataset.kreset) {
+      if (!confirmText("Zugang zurücksetzen?")) return;
+      const r = await api(`/api/konto/kunden/${b.dataset.kreset}/reset`, { method: "POST" });
+      msg($("#mKunden"), `Neues Startpasswort für ${esc(r.email)}: <span class="pw">${esc(r.passwort)}</span><br>Zwei-Faktor-Anmeldung wurde ausgeschaltet. Bitte jetzt notieren.`);
     } else if (b.dataset.status) {
       await api(`/api/konto/kunden/${b.dataset.status}`, { method: "PATCH", body: JSON.stringify({ status: b.dataset.neu }) }); await kunden();
     }
@@ -202,6 +243,47 @@ $("#btnLogout").addEventListener("click", async () => { await fetch("/api/sessio
 
 start().catch(err => { $("#ichTxt").textContent = err.message; });
 $("#btnAbo").onclick = async () => { try { const r = await api("/api/kauf/portal", { method: "POST", body: "{}" }); location.href = r.url; } catch (e) { msg($("#mAbo"), e.message, true); } };
+
+/* ---------- Zwei-Faktor ---------- */
+function mfaZeigen() {
+  $("#secMfa").hidden = false;
+  $("#mfaTxt").innerHTML = me.mfa ? "<b>Eingeschaltet.</b> Beim Anmelden wird ein Code aus deiner Authenticator-App abgefragt." : "<b>Ausgeschaltet.</b> Wir empfehlen dringend, sie einzuschalten.";
+  $("#mfaAus").hidden = me.mfa; $("#mfaAn").hidden = !me.mfa; $("#mfaSetup").hidden = true;
+}
+$("#btnMfaStart").onclick = async () => {
+  try {
+    const r = await api("/api/session/mfa-start", { method: "POST", body: "{}" });
+    const qr = qrcode(0, "M"); qr.addData(r.uri); qr.make();
+    $("#mfaQr").innerHTML = qr.createSvgTag({ cellSize: 5, margin: 2 });
+    $("#mfaSecret").textContent = r.secret.replace(/(.{4})/g, "$1 ").trim();
+    $("#mfaAus").hidden = true; $("#mfaSetup").hidden = false; $("#fMfa").code.focus();
+  } catch (e) { msg($("#mMfa"), esc(e.message), true); }
+};
+$("#fMfa").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  try {
+    const r = await api("/api/session/mfa-an", { method: "POST", body: JSON.stringify({ code: ev.target.code.value }) });
+    me.mfa = true; mfaZeigen(); ev.target.reset();
+    msg($("#mMfa"), `<b>Zwei-Faktor-Anmeldung ist an.</b> Bitte diese Wiederherstellungscodes ausdrucken oder sicher aufbewahren. Jeder Code funktioniert einmal, falls das Handy verloren geht. Sie werden nur jetzt angezeigt:<br><span class="pw" style="display:inline-block;margin-top:6px;line-height:1.9">${r.codes.map(esc).join("<br>")}</span>`);
+  } catch (e) { msg($("#mMfa"), esc(e.message), true); }
+});
+$("#fMfaAus").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  try { await api("/api/session/mfa-aus", { method: "POST", body: JSON.stringify({ code: ev.target.code.value }) }); me.mfa = false; mfaZeigen(); ev.target.reset(); msg($("#mMfa"), "Zwei-Faktor-Anmeldung ist aus."); }
+  catch (e) { msg($("#mMfa"), esc(e.message), true); }
+});
+$("#btnUeberall").onclick = async () => { if (!confirmText("Überall abmelden?")) return; try { await api("/api/session/ueberall-abmelden", { method: "POST", body: "{}" }); location.href = "./"; } catch (e) { msg($("#mAbo"), esc(e.message), true); } };
+
+/* ---------- Datensicherung ---------- */
+async function sicherung() {
+  const r = await api("/api/konto/sicherung");
+  $("#sichTag").innerHTML = r.tage.length ? r.tage.map(t => `<option>${t}</option>`).join("") : "<option value=''>noch keine</option>";
+  $("#sichLog").innerHTML = r.log.map(l => `<tr><td>${new Date(l.start).toLocaleString("de-DE")}</td><td>${l.ok === false ? '<span class="pill off">Fehler</span> ' : ""}${esc(l.info || "")}</td></tr>`).join("") || '<tr><td colspan="2" class="muted">Noch keine Sicherung gelaufen.</td></tr>';
+}
+$("#btnSichLaden").onclick = () => { const t = $("#sichTag").value, f = $("#sichFirma").value; if (t && f) location.href = `/api/konto/sicherung/${t}/${encodeURIComponent(f)}`; };
+$("#btnSichWieder").onclick = async () => { const t = $("#sichTag").value, f = $("#sichFirma").value; if (!t || !f) return; if (!confirmText("Wiederherstellen?")) return;
+  try { const r = await api(`/api/konto/sicherung/${t}/${encodeURIComponent(f)}`, { method: "POST", body: "{}" }); msg($("#mSich"), `Wiederhergestellt: ${r.docs} Einträge, ${r.files} Dateien aus dem Papierkorb.`); } catch (e) { msg($("#mSich"), esc(e.message), true); } };
+$("#btnSichJetzt").onclick = async () => { try { await api("/api/konto/sicherung/jetzt", { method: "POST", body: "{}" }); msg($("#mSich"), "Sicherung gestartet. Das Ergebnis steht in ein paar Minuten in der Liste."); setTimeout(sicherung, 20000); } catch (e) { msg($("#mSich"), esc(e.message), true); } };
 </script>
 </body>
 </html>

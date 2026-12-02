@@ -1,5 +1,5 @@
 // Stripe ohne Zusatzpaket: Formular-Anfragen an die REST-API und Prüfung der Webhook-Signatur
-import { createHmac, timingSafeEqual, createCipheriv, createDecipheriv, randomBytes, createHash } from "node:crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
 
 export const stripeKey = () => Netlify.env.get("STRIPE_SECRET_KEY") || "";
 export const stripeReady = () => !!(stripeKey() && Netlify.env.get("STRIPE_PRICE_ID"));
@@ -43,20 +43,7 @@ export function verifyWebhook(raw: string, header: string | null, secret: string
   return false;
 }
 
-// Startpasswort kurz verschlüsselt ablegen (Schlüssel aus SESSION_SECRET)
-const key = () => createHash("sha256").update("kauf:" + (Netlify.env.get("SESSION_SECRET") || "")).digest();
-export function seal(text: string): string {
-  const iv = randomBytes(12); const c = createCipheriv("aes-256-gcm", key(), iv);
-  const enc = Buffer.concat([c.update(text, "utf8"), c.final()]);
-  return [iv, c.getAuthTag(), enc].map(b => b.toString("base64url")).join(".");
-}
-export function unseal(s: string): string | null {
-  try {
-    const [iv, tag, enc] = s.split(".").map(x => Buffer.from(x, "base64url"));
-    const d = createDecipheriv("aes-256-gcm", key(), iv); d.setAuthTag(tag);
-    return Buffer.concat([d.update(enc), d.final()]).toString("utf8");
-  } catch { return null; }
-}
+export { seal, unseal } from "./geheim.mts";
 
 // Ende des bezahlten Zeitraums (Unix-Sekunden) aus Abo oder Rechnung, als YYYY-MM-DD
 export function periodEnd(sub: any): string | null {

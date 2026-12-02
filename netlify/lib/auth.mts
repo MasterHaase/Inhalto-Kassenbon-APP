@@ -5,10 +5,10 @@
 // - Sitzung als signiertes Cookie (HMAC).
 import { createHmac, timingSafeEqual, createHash, randomBytes, scryptSync } from "node:crypto";
 import type { Context } from "@netlify/functions";
-import { getDatabase } from "@netlify/database";
+import { dbx } from "./db.mts";
 
 export const COOKIE = "kb_session";
-const MAX_AGE_S = 180 * 24 * 3600; // 180 Tage angemeldet bleiben
+const MAX_AGE_S = 90 * 24 * 3600; // 90 Tage angemeldet bleiben
 export const LEGACY_TENANT = "hotel";
 
 export type Who = {
@@ -76,13 +76,27 @@ export const validEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) &&
 
 /* ---------- Anmelden ---------- */
 // Gibt die Benutzer-ID zurück (feste Logins: "env:<name>") oder null
+// Sperre nach Fehlversuchen: ab 5 Fehlern 15 Minuten, ab 10 Fehlern 1 Stunde
+export async function loginGesperrt(name: string): Promise<number> {
+  const r = (await dbx().sql`SELECT gesperrt_bis FROM login_fail WHERE name = ${normEmail(name)}`)[0];
+  const t = r?.gesperrt_bis ? new Date(r.gesperrt_bis).getTime() - Date.now() : 0;
+  return t > 0 ? Math.ceil(t / 60000) : 0;
+}
+export async function loginFehler(name: string) {
+  const n = normEmail(name).slice(0, 200); if (!n) return;
+  await dbx().sql`INSERT INTO login_fail (name, n) VALUES (${n}, 1)
+    ON CONFLICT (name) DO UPDATE SET n = CASE WHEN login_fail.updated_at < NOW() - INTERVAL '1 day' THEN 1 ELSE login_fail.n + 1 END, updated_at = NOW(),
+      gesperrt_bis = CASE WHEN login_fail.n + 1 >= 10 THEN NOW() + INTERVAL '1 hour' WHEN login_fail.n + 1 >= 5 THEN NOW() + INTERVAL '15 minutes' ELSE NULL END`;
+}
+export async function loginOk(name: string) { await dbx().sql`DELETE FROM login_fail WHERE name = ${normEmail(name)}`; }
+
 export async function checkLogin(name: string, pass: string): Promise<string | null> {
   const n = normEmail(name);
   let ok: string | null = null;
   for (const u of envUsers()) if (safeEq(u.name, n) && safeEq(u.pass, String(pass || ""))) ok = "env:" + u.name;
   if (ok) return ok;
   if (!n.includes("@")) return null;
-  const db = getDatabase();
+  const db = dbx();
   const rows = await db.sql`SELECT id, pw_hash, disabled FROM users WHERE email = ${n}`;
   const u = rows[0];
   if (!u) { verifyPassword(String(pass || ""), "s1$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"); return null; } // gleiche Rechenzeit
@@ -94,34 +108,52 @@ export async function checkLogin(name: string, pass: string): Promise<string | n
 function sign(payload: string): string {
   return createHmac("sha256", secret()).update(payload).digest("base64url");
 }
-export function makeSession(uid: string): string {
+// Sitzungsversion: wird beim Passwortwechsel oder „Überall abmelden“ erhöht, ältere Cookies gelten dann nicht mehr
+export async function sessionVer(uid: string): Promise<number> {
+  const r = (await dbx().sql`SELECT ver FROM session_ver WHERE uid = ${uid}`)[0]; return r ? Number(r.ver) : 0;
+}
+export async function bumpSessionVer(uid: string) {
+  await dbx().sql`INSERT INTO session_ver (uid, ver) VALUES (${uid}, 1) ON CONFLICT (uid) DO UPDATE SET ver = session_ver.ver + 1`;
+}
+export function makeSession(uid: string, ver = 0): string {
   const exp = Math.floor(Date.now() / 1000) + MAX_AGE_S;
-  const payload = Buffer.from(JSON.stringify({ u: uid, e: exp })).toString("base64url");
+  const payload = Buffer.from(JSON.stringify({ u: uid, e: exp, v: ver })).toString("base64url");
   return `${payload}.${sign(payload)}`;
 }
-export function setSessionCookie(context: Context, uid: string) {
+// Kurzlebiger Nachweis „Passwort war richtig, Code fehlt noch“ (5 Minuten, kein Login)
+export function makeTicket(uid: string): string {
+  const payload = Buffer.from(JSON.stringify({ t: uid, e: Math.floor(Date.now() / 1000) + 300 })).toString("base64url");
+  return `${payload}.${sign("mfa:" + payload)}`;
+}
+export function readTicket(ticket: string): string | null {
+  const [payload, sig] = String(ticket || "").split(".");
+  if (!payload || !sig || !safeEq(sign("mfa:" + payload), sig)) return null;
+  try { const { t, e } = JSON.parse(Buffer.from(payload, "base64url").toString()); return typeof t === "string" && e > Date.now() / 1000 ? t : null; } catch { return null; }
+}
+export async function setSessionCookie(context: Context, uid: string) {
+  const ver = await sessionVer(uid);
   context.cookies.set({
-    name: COOKIE, value: makeSession(uid), httpOnly: true, secure: true, sameSite: "Lax", path: "/",
+    name: COOKIE, value: makeSession(uid, ver), httpOnly: true, secure: true, sameSite: "Lax", path: "/",
     expires: new Date(Date.now() + MAX_AGE_S * 1000),
   });
 }
 
-function sessionUid(context: Context): string | null {
+function sessionUid(context: Context): { u: string; v: number } | null {
   const raw = context.cookies.get(COOKIE);
   if (!raw) return null;
   const [payload, sig] = raw.split(".");
   if (!payload || !sig) return null;
   if (!safeEq(sign(payload), sig)) return null;
   try {
-    const { u, e } = JSON.parse(Buffer.from(payload, "base64url").toString());
+    const { u, e, v } = JSON.parse(Buffer.from(payload, "base64url").toString());
     if (typeof u !== "string" || typeof e !== "number" || e < Date.now() / 1000) return null;
-    return u;
+    return { u, v: Number(v) || 0 };
   } catch { return null; }
 }
 
 // Benutzer + Firma zu einer Benutzer-ID laden (prüft, ob es ihn noch gibt)
 export async function whoById(uid: string): Promise<Who | null> {
-  const db = getDatabase();
+  const db = dbx();
   const admins = superadmins();
   if (uid.startsWith("env:")) {
     const name = uid.slice(4);
@@ -137,8 +169,10 @@ export async function whoById(uid: string): Promise<Who | null> {
 }
 
 export async function readSession(context: Context): Promise<Who | null> {
-  const uid = sessionUid(context);
-  return uid ? await whoById(uid) : null;
+  const s = sessionUid(context);
+  if (!s) return null;
+  if (s.v !== (await sessionVer(s.u))) return null; // abgemeldet durch Passwortwechsel oder „Überall abmelden“
+  return await whoById(s.u);
 }
 
 /* ---------- Kurzbefehl-Schlüssel ---------- */
@@ -153,7 +187,7 @@ export async function userFromToken(req: Request): Promise<Who | null> {
   const h = req.headers.get("authorization") || "";
   const m = h.match(/^Bearer\s+(kb_[A-Za-z0-9_-]{20,})$/);
   if (!m) return null;
-  const db = getDatabase();
+  const db = dbx();
   const rows = await db.sql`UPDATE upload_tokens SET last_used = NOW() WHERE token_hash = ${hashToken(m[1])} RETURNING username, tenant_id`;
   const r = rows[0];
   if (!r) return null;

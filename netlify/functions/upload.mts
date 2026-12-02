@@ -1,8 +1,8 @@
 // Eingang für den iPhone-Kurzbefehl: Bild oder PDF hochladen, die App liest es beim nächsten Öffnen aus.
 // POST /api/upload   Kopf: Authorization: Bearer kb_…   Body: die Datei (JPEG, PNG, HEIC oder PDF)
 import type { Config, Context } from "@netlify/functions";
-import { getStore } from "@netlify/blobs";
-import { getDatabase } from "@netlify/database";
+import { ablegen } from "../lib/speicher.mts";
+import { dbx } from "../lib/db.mts";
 import { randomBytes } from "node:crypto";
 import { userFromToken, readSession, json, unauthorized, gesperrt } from "../lib/auth.mts";
 
@@ -31,8 +31,8 @@ export default async (req: Request, context: Context) => {
   if (!type || !TYPES[type]) return json({ error: "Nur Fotos (JPEG, PNG, HEIC) oder PDF." }, 415);
 
   const id = randomBytes(16).toString("hex");
-  await getStore({ name: "files", consistency: "strong" }).set(id, buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer);
-  const db = getDatabase();
+  await ablegen(id, buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer);
+  const db = dbx();
   await db.sql`INSERT INTO files (id, type, size, parts, complete, created_by, tenant_id) VALUES (${id}, ${type}, ${buf.byteLength}, 1, TRUE, ${user}, ${who.tenant})`;
   const name = (new URL(req.url).searchParams.get("name") || `Kurzbefehl.${TYPES[type]}`).replace(/[^\w.\- äöüÄÖÜß]/g, "").slice(0, 80);
   const doc = { fileId: id, type, name, von: who.name, erstellt: Date.now() };

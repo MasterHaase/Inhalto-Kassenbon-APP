@@ -7,9 +7,11 @@
 // GET    /api/konto/kunden               alle Firmen mit Verbrauch (Betreiber)
 // POST   /api/konto/kunden               Firma + Inhaber anlegen (Betreiber) {firma, email, name}
 // PATCH  /api/konto/kunden/:id           Status, bezahlt bis, Notiz (Betreiber)
+// POST   /api/konto/kunden/:id/reset     Inhaber: neues Startpasswort, Zwei-Faktor aus (Betreiber)
 import type { Config, Context } from "@netlify/functions";
-import { getDatabase } from "@netlify/database";
-import { readSession, json, unauthorized, forbidden, sameOrigin, hashPassword, newPassword, newId, normEmail, validEmail } from "../lib/auth.mts";
+import { dbx } from "../lib/db.mts";
+import { sicherungStore, lesen, wiederherstellen, starteSicherung } from "../lib/sicherung.mts";
+import { readSession, json, unauthorized, forbidden, sameOrigin, hashPassword, newPassword, newId, normEmail, validEmail, bumpSessionVer } from "../lib/auth.mts";
 
 const ID_RE = /^[a-z0-9_-]{2,40}$/;
 
@@ -17,7 +19,7 @@ export default async (req: Request, context: Context) => {
   if (!sameOrigin(req)) return json({ error: "Nicht erlaubt." }, 403);
   const who = await readSession(context);
   if (!who) return unauthorized();
-  const db = getDatabase();
+  const db = dbx();
   const { bereich, id, aktion } = context.params;
   const body = async () => { try { return await req.json(); } catch { return {}; } };
 
@@ -46,6 +48,8 @@ export default async (req: Request, context: Context) => {
     if (req.method === "POST" && aktion === "reset") {
       const pw = newPassword();
       await db.sql`UPDATE users SET pw_hash = ${hashPassword(pw)}, disabled = FALSE WHERE id = ${id}`;
+      await db.sql`DELETE FROM mfa WHERE uid = ${id}`;   // Zwei-Faktor zurücksetzen (z. B. Handy verloren)
+      await bumpSessionVer(id);                          // überall abmelden
       return json({ ok: true, passwort: pw });
     }
     if (req.method === "DELETE") {
@@ -77,7 +81,7 @@ export default async (req: Request, context: Context) => {
           (SELECT COUNT(*) FROM users u WHERE u.tenant_id = t.id AND NOT u.disabled) AS benutzer,
           (SELECT string_agg(u.email, ', ') FROM users u WHERE u.tenant_id = t.id AND u.role = 'inhaber') AS inhaber,
           (SELECT COUNT(*) FROM docs d WHERE d.tenant_id = t.id AND d.col = 'belege' AND NOT d.deleted) AS belege,
-          (SELECT COALESCE(SUM(size),0) FROM files f WHERE f.tenant_id = t.id) AS bytes,
+          (SELECT COALESCE(SUM(size),0) FROM files f WHERE f.tenant_id = t.id AND f.deleted_at IS NULL) AS bytes,
           (SELECT ai_calls FROM usage x WHERE x.tenant_id = t.id AND x.monat = ${monat}) AS ai_monat,
           (SELECT input_tokens FROM usage x WHERE x.tenant_id = t.id AND x.monat = ${monat}) AS in_monat,
           (SELECT output_tokens FROM usage x WHERE x.tenant_id = t.id AND x.monat = ${monat}) AS out_monat,
@@ -99,6 +103,15 @@ export default async (req: Request, context: Context) => {
       await db.sql`INSERT INTO users (id, tenant_id, email, name, pw_hash, role) VALUES (${newId()}, ${tid}, ${email}, ${String(b.name || "").slice(0, 80) || null}, ${hashPassword(pw)}, 'inhaber')`;
       return json({ ok: true, id: tid, email, passwort: pw });
     }
+    // Support: Inhaber eines Kunden bekommt neues Startpasswort, Zwei-Faktor wird zurückgesetzt
+    if (req.method === "POST" && id && ID_RE.test(id) && aktion === "reset") {
+      const u = (await db.sql`SELECT id, email FROM users WHERE tenant_id = ${id} AND role = 'inhaber' AND NOT disabled ORDER BY created_at LIMIT 1`)[0];
+      if (!u) return json({ error: "Kein Inhaber-Login mit E-Mail für diesen Kunden." }, 404);
+      const pw = newPassword();
+      await db.sql`UPDATE users SET pw_hash = ${hashPassword(pw)} WHERE id = ${u.id}`;
+      await db.sql`DELETE FROM mfa WHERE uid = ${u.id}`; await bumpSessionVer(u.id);
+      return json({ ok: true, email: u.email, passwort: pw });
+    }
     if (req.method === "PATCH" && id && ID_RE.test(id)) {
       const b: any = await body();
       const t = (await db.sql`SELECT id FROM tenants WHERE id = ${id}`)[0];
@@ -116,6 +129,24 @@ export default async (req: Request, context: Context) => {
       if (b.name !== undefined && String(b.name).trim()) await db.sql`UPDATE tenants SET name = ${String(b.name).trim().slice(0, 120)} WHERE id = ${id}`;
       return json({ ok: true });
     }
+    return json({ error: "Methode nicht erlaubt." }, 405);
+  }
+  /* ---------- Datensicherung (nur Betreiber) ---------- */
+  if (bereich === "sicherung") {
+    if (!who.admin) return forbidden();
+    if (req.method === "GET" && !id) {
+      const { blobs } = await sicherungStore().list({ prefix: "taeglich/" });
+      const tage = [...new Set(blobs.map(b => b.key.split("/")[1]))].sort().reverse();
+      const log = await db.sql`SELECT start, ende, ok, info FROM sicherung_log ORDER BY id DESC LIMIT 10`;
+      return json({ tage, log });
+    }
+    if (req.method === "POST" && id === "jetzt") return json({ ok: true, status: await starteSicherung(new URL(req.url).origin) });
+    if (!id || !/^\d{4}-\d{2}-\d{2}$/.test(id) || !aktion || !/^[a-z0-9_-]{2,40}$/.test(aktion)) return json({ error: "Ungültig." }, 400);
+    if (req.method === "GET") {
+      const d = await lesen(`taeglich/${id}/${aktion}.json.gz`); if (!d) return json({ error: "Nicht gefunden." }, 404);
+      return new Response(JSON.stringify(d), { headers: { "content-type": "application/json", "content-disposition": `attachment; filename="Sicherung_${aktion}_${id}.json"`, "cache-control": "no-store" } });
+    }
+    if (req.method === "POST") { try { return json({ ok: true, ...(await wiederherstellen(id, aktion)) }); } catch (e: any) { return json({ error: e.message }, 404); } }
     return json({ error: "Methode nicht erlaubt." }, 405);
   }
   return json({ error: "Unbekannter Bereich." }, 404);
