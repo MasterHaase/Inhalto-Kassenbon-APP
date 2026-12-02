@@ -214,6 +214,16 @@ dialog::backdrop{background:rgba(10,20,16,.55)}
 #kbLogin input{font:inherit;font-size:1rem;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);text-transform:none;letter-spacing:0}
 #kbLogin button{font:inherit;font-weight:700;padding:13px;border-radius:10px;border:0;background:var(--accent);color:var(--accent-ink);cursor:pointer}
 #kbLogin .kbl-err{color:var(--danger,#b3261e);margin:0;font-size:.9rem}
+.busy{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:80;display:flex;align-items:center;justify-content:center;padding:16px}
+.busy[hidden]{display:none}
+.busy .bx{background:var(--paper);color:var(--ink);border-radius:14px;padding:20px;max-width:420px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+.busy h3{margin:0 0 10px;font-size:1.05rem;display:flex;align-items:center;gap:10px}
+.busy .spin{width:20px;height:20px;border:3px solid #cfe3dc;border-top-color:#0f6b5a;border-radius:50%;animation:bsp 0.9s linear infinite;flex:none}
+@keyframes bsp{to{transform:rotate(360deg)}}
+.busy .bar{height:10px;background:#e6ece9;border-radius:6px;overflow:hidden;margin:12px 0 8px}
+.busy .bar i{display:block;height:100%;width:0;background:#0f6b5a;transition:width .3s}
+.busy p{margin:0;font-size:.95rem;line-height:1.4;word-break:break-word}
+.busy .bxok{margin-top:14px;width:100%}
 </style>
 
 <div class="wrap">
@@ -451,6 +461,7 @@ dialog::backdrop{background:rgba(10,20,16,.55)}
   </div>
 </dialog>
 <div class="toast" id="toast" hidden></div>
+<div class="busy" id="busy" hidden role="dialog" aria-modal="true" aria-live="polite"><div class="bx"><h3><span class="spin" id="busySpin"></span><span id="busyTitle">Bitte warten …</span></h3><div class="bar"><i id="busyBar"></i></div><p id="busyTxt"></p><p class="hint" id="busyHint">Bitte die Seite offen lassen und das Handy nicht sperren.</p><button class="btn primary bxok" type="button" id="busyOk" hidden>OK</button></div></div>
 
 <script src="shim.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -1613,7 +1624,9 @@ async function exportUmzug(st){
 }
 function sniffType(b){ if (b[0]===0xff&&b[1]===0xd8) return "image/jpeg"; if (b[0]===0x89&&b[1]===0x50) return "image/png"; if (b[0]===0x25&&b[1]===0x50&&b[2]===0x44&&b[3]===0x46) return "application/pdf"; if (String.fromCharCode(...b.slice(8,12))==="WEBP") return "image/webp"; if (/ftyp(heic|heix|mif1)/.test(String.fromCharCode(...b.slice(4,12)))) return "image/heic"; if (b[0]===0x3c) return "application/xml"; return ""; }
 async function importUmzug(files, st){
-  const zips=[]; for (const f of files) zips.push(await JSZip.loadAsync(f));
+  const zips=[], kaputt=[];
+  for (const f of files){ st.textContent=`Lese ${f.name} (${(f.size/1048576).toFixed(1)} MB) …`; try { zips.push(await JSZip.loadAsync(f)); } catch(e){ kaputt.push(`„${f.name}“ (${(f.size/1048576).toFixed(1)} MB)`); } }
+  if (!zips.length) throw new Error(`${kaputt.join(", ")} ist keine vollständige ZIP-Datei. Wahrscheinlich wurde der Download nicht ganz gespeichert. Bitte die Datensicherung am PC erstellen und dort einlesen.`);
   let daten=null; const typen={}; for (const z of zips){ const j=z.file("daten.json"); if (j){ const d=JSON.parse(await j.async("string")); Object.assign(typen, d.dateien||{}); if (!daten || (d.belege||[]).length>=(daten.belege||[]).length) daten=d; } }
   const fz=new Map(); for (const z of zips) z.forEach((pfad,f)=>{ if (!f.dir && pfad.startsWith("dateien/") && !pfad.slice(8).startsWith("db_")) fz.set(pfad.slice(8), f); });
   if (!daten && !fz.size) throw new Error("Das ist keine Datensicherung der Inhalto-App.");
@@ -1635,11 +1648,15 @@ async function importUmzug(files, st){
     await stueck("karten", (daten.karten||[]).map(ohneId));
     await stueck("einstellungen", Object.entries(daten.einstellungen||{}).map(([id,data])=>({id, data})));
   }
-  st.textContent=`Übernahme fertig: ${daten?(daten.belege||[]).length:0} Belege, ${daten?(daten.karten||[]).length:0} Karten, ${ids.length-fehl.length} von ${ids.length} Dateien.`+(fehl.length?` ${fehl.length} Datei(en) fehlgeschlagen, bitte noch einmal einlesen.`:"")+(!daten?" In dieser ZIP waren nur Bilder. Bitte auch die anderen Teile einlesen.":"")+" Danach Seite neu laden.";
+  st.textContent=`Übernahme fertig: ${daten?(daten.belege||[]).length:0} Belege, ${daten?(daten.karten||[]).length:0} Karten, ${ids.length-fehl.length} von ${ids.length} Dateien.`+(fehl.length?` ${fehl.length} Datei(en) fehlgeschlagen, bitte noch einmal einlesen.`:"")+(!daten?" In dieser ZIP waren nur Bilder. Bitte auch die anderen Teile einlesen.":"")+(kaputt.length?` Nicht lesbar (keine vollständige ZIP): ${kaputt.join(", ")}.`:"")+" Danach Seite neu laden.";
 }
+let busyObs=null;
+function busyOn(title){ const b=$("#busy"); $("#busyTitle").textContent=title; $("#busyTxt").textContent="Wird vorbereitet …"; $("#busyBar").style.width="3%"; $("#busySpin").hidden=false; $("#busyHint").hidden=false; $("#busyOk").hidden=true; b.hidden=false;
+  const st=$("#exStatus"); busyObs=new MutationObserver(()=>{ const t=st.textContent; $("#busyTxt").textContent=t; const m=t.match(/(\d+) von (\d+)/); if (m && +m[2]) $("#busyBar").style.width=Math.max(3,Math.round(100*m[1]/m[2]))+"%"; }); busyObs.observe(st,{childList:true,characterData:true,subtree:true}); }
+function busyOff(title){ if (busyObs){ busyObs.disconnect(); busyObs=null; } $("#busyTitle").textContent=title; $("#busyTxt").textContent=$("#exStatus").textContent; $("#busySpin").hidden=true; $("#busyHint").hidden=true; $("#busyBar").style.width="100%"; const ok=$("#busyOk"); ok.hidden=false; ok.onclick=()=>{ $("#busy").hidden=true; }; ok.focus(); }
 async function doExport(kind, btn){
-  if (kind==="umzug"){ btn.disabled=true; try { if (!window.JSZip) throw new Error("ZIP-Modul nicht geladen"); await exportUmzug($("#exStatus")); } catch(e){ $("#exStatus").textContent="Datensicherung fehlgeschlagen: "+(e?.message||"unbekannter Fehler"); } finally { btn.disabled=false; } return; }
-  if (kind==="umzugein"){ const inp=$("#inUmzug"); inp.value=""; inp.onchange=async()=>{ if (!inp.files.length) return; btn.disabled=true; const st=$("#exStatus"); try { await importUmzug([...inp.files], st); } catch(e){ st.textContent="Übernahme fehlgeschlagen: "+(e?.message||"unbekannter Fehler"); } finally { btn.disabled=false; } }; inp.click(); return; }
+  if (kind==="umzug"){ btn.disabled=true; busyOn("Datensicherung wird erstellt"); let ok=false; try { if (!window.JSZip) throw new Error("ZIP-Modul nicht geladen"); await exportUmzug($("#exStatus")); ok=true; } catch(e){ $("#exStatus").textContent="Datensicherung fehlgeschlagen: "+(e?.message||"unbekannter Fehler"); } finally { btn.disabled=false; busyOff(ok?"Datensicherung fertig":"Datensicherung fehlgeschlagen"); } return; }
+  if (kind==="umzugein"){ const inp=$("#inUmzug"); inp.value=""; inp.onchange=async()=>{ if (!inp.files.length) return; btn.disabled=true; const st=$("#exStatus"); busyOn("Daten werden übernommen"); let ok=false; try { await importUmzug([...inp.files], st); ok=!/fehlgeschlagen|keine/.test(st.textContent); } catch(e){ st.textContent="Übernahme fehlgeschlagen: "+(e?.message||"unbekannter Fehler"); } finally { btn.disabled=false; busyOff(ok?"Übernahme fertig":"Übernahme mit Problemen"); } }; inp.click(); return; }
   if (kind==="allemonate"){ btn.disabled=true; try { if (!window.JSZip) throw new Error("ZIP-Modul nicht geladen"); await exportAlleMonate($("#exStatus")); } catch(e){ $("#exStatus").textContent="Export fehlgeschlagen: "+(e?.message||"unbekannter Fehler"); } finally { btn.disabled=false; } return; }
   const alle=numbered(); const st=$("#exStatus");
   const nurNeu = !$("#exNewBox").hidden && $("#exNurNeu").checked;
