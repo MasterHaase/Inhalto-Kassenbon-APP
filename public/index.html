@@ -603,11 +603,18 @@ Erwartete Antwort: HTTP 2xx. Beim Test ist "test": true und "buchungen" leer.</p
         <div class="fld"><label for="ntBuch">Buchungsdatum im Kassenbuch</label><input id="ntBuch" type="date"></div>
         <div class="fld"><label for="ntArt">Datum je Bon</label><select id="ntArt"><option value="ein">Alle Bons an diesem einen Tag</option><option value="tag">Gleicher Kalendertag im Buchungsmonat (z. B. 14.03. → 14.11.)</option></select></div>
       </div>
-      <p class="hint" id="ntSum">Zeitraum und Buchungsdatum wählen, dann „Vorschau“.</p>
+      <p class="hint" id="ntSum"><b>Schritt 1:</b> Zeitraum und Buchungsdatum eintragen, dann unten auf „1. Vorschau“ tippen.</p>
       <div class="prwrap"><table class="prtab"><thead><tr><th>Monat</th><th class="r">Bons</th><th class="r">Ausgaben bar</th><th class="r">Einlagen</th><th class="r">zu prüfen</th></tr></thead><tbody id="ntBody"></tbody></table></div>
       <p class="hint">Bitte vorher mit dem Steuerberater abstimmen: Vorsteuer und Aufwand fallen dann in den Buchungsmonat, und der Kassenbestand im Buchungsmonat sinkt um die Summe.</p>
     </div>
-    <div class="dfoot"><button class="btn ghost" type="button" id="ntZurueck">Rückgängig</button><span class="sp"></span><button class="btn ghost" type="button" id="ntVor">Vorschau</button><button class="btn primary" type="button" id="ntGo" disabled>Als Nachtrag buchen</button></div>
+    <div class="dfoot"><button class="btn ghost" type="button" id="ntZurueck">Rückgängig</button><span class="sp"></span><button class="btn primary" type="button" id="ntVor">1. Vorschau</button><button class="btn" type="button" id="ntGo" disabled title="Erst „1. Vorschau“ tippen">2. Als Nachtrag buchen</button></div>
+  </div>
+</dialog>
+<dialog id="ntokdlg">
+  <div class="dlg">
+    <div class="dhead"><h3 id="ntOkH">Alles gebucht</h3></div>
+    <div class="dbody"><p id="ntOkTxt"></p></div>
+    <div class="dfoot"><span class="sp"></span><button class="btn primary" type="button" id="ntOk">OK</button></div>
   </div>
 </dialog>
 <dialog id="kdlg">
@@ -2237,9 +2244,12 @@ function ntVorschau(){ const buch=$("#ntBuch").value, l=ntAuswahl(); $("#ntGo").
   $("#ntSum").textContent = !l.length ? "Im Zeitraum gibt es keine Bar-Bons fürs Kassenbuch." :
     `${l.length} Bar-Bons, Ausgaben ${fmtE(aus)}${ein?`, Einlagen ${fmtE(ein)}`:""}. Werden gebucht im ${mLabel(buch.slice(0,7))}${$("#ntArt").value==="ein"?` am ${fmtD(buch)}`:""}.`
     + (pr?` Achtung: ${pr} davon sind noch nicht geprüft, bitte vorher prüfen (Betrag, Datum, Zahlart).`:"") + (schon?` ${schon} haben schon einen Nachtrag und werden umgestellt.`:"");
-  $("#ntGo").disabled=!l.length; }
-["ntVon","ntBis","ntBuch","ntArt"].forEach(id=>$("#"+id).addEventListener("change", ()=>{ $("#ntGo").disabled=true; }));
-$("#btnNtSam").onclick=()=>{ const y=new Date().getFullYear(); if (!$("#ntVon").value) $("#ntVon").value=`${y}-01-01`; $("#ntBody").replaceChildren(); $("#ntGo").disabled=true; $("#ntSum").textContent="Zeitraum und Buchungsdatum wählen, dann „Vorschau“."; ntdlg.showModal(); };
+  $("#ntGo").disabled=!l.length; ntKnoepfe(!!l.length);
+  if (l.length) $("#ntSum").textContent += " Schritt 2: Wenn alles stimmt, unten auf „2. Als Nachtrag buchen“ tippen."; }
+function ntKnoepfe(bereit){ $("#ntGo").classList.toggle("primary", bereit); $("#ntVor").classList.toggle("primary", !bereit); $("#ntVor").classList.toggle("ghost", bereit); $("#ntGo").title = bereit ? "" : "Erst „1. Vorschau“ tippen"; }
+["ntVon","ntBis","ntBuch","ntArt"].forEach(id=>$("#"+id).addEventListener("change", ()=>{ $("#ntGo").disabled=true; ntKnoepfe(false); $("#ntSum").innerHTML="<b>Schritt 1:</b> Geändert. Bitte erneut auf „1. Vorschau“ tippen."; }));
+$("#ntOk").onclick=()=>$("#ntokdlg").close();
+$("#btnNtSam").onclick=()=>{ const y=new Date().getFullYear(); if (!$("#ntVon").value) $("#ntVon").value=`${y}-01-01`; $("#ntBody").replaceChildren(); $("#ntGo").disabled=true; ntKnoepfe(false); $("#ntSum").innerHTML="<b>Schritt 1:</b> Zeitraum und Buchungsdatum eintragen, dann unten auf „1. Vorschau“ tippen."; ntdlg.showModal(); };
 $("#ntClose").onclick=()=>ntdlg.close();
 $("#ntVor").onclick=ntVorschau;
 $("#ntGo").onclick=async()=>{ const buch=$("#ntBuch").value, art=$("#ntArt").value, l=ntListe.slice(), jetzt=Date.now(); if (!l.length) return; const btn=$("#ntGo"); btn.disabled=true; let ok=0, f=0;
@@ -2247,8 +2257,10 @@ $("#ntGo").onclick=async()=>{ const buch=$("#ntBuch").value, art=$("#ntArt").val
     const vor = raw.vorNachtrag || {monat:raw.monat, exportiert:raw.exportiert||null, kbExportiert:raw.kbExportiert||null, exportNr:raw.exportNr||null};
     try { await col.doc(b.id).update({buchungsdatum:bd, monat:bd.slice(0,7), nachtragAus:false, nachtragSammel:jetzt, vorNachtrag:vor, exportiert:null, kbExportiert:null, exportNr:null}); ok++; } catch(e){ f++; }
     $("#ntSum").textContent=`Wird gebucht … ${ok+f} von ${l.length}`; }
-  $("#ntSum").textContent = `Fertig: ${ok} Bons als Nachtrag im ${mLabel(buch.slice(0,7))} gebucht.` + (f?` ${f} konnten nicht gespeichert werden, bitte nochmal „Vorschau“ und „Als Nachtrag buchen“.`:"") + " Du findest sie jetzt im Buchungsmonat.";
-  toast(`${ok} Bons als Nachtrag gebucht.`); };
+  const summe = l.filter((b,i)=>i<ok+f).reduce((s,b)=>s+(einlBon(b)?0:(b.betrag||0)),0);
+  ntKnoepfe(false); $("#ntBody").replaceChildren(); ntListe=[];
+  $("#ntOkTxt").textContent = `${ok} Bar-Bons${f?"":" (Summe "+fmtE(summe)+")"} sind als Nachtrag im ${mLabel(buch.slice(0,7))} gebucht${$("#ntArt").value==="ein"?", Buchungsdatum "+fmtD(buch):""}. Du findest sie jetzt im ${mLabel(buch.slice(0,7))}, auch in der Kassenbuch-Liste.` + (f?` Achtung: ${f} Bons konnten nicht gespeichert werden. Bitte das Fenster nochmal öffnen, „1. Vorschau“ und „2. Als Nachtrag buchen“.`:"");
+  $("#ntOkH").textContent = f ? "Teilweise gebucht" : "✓ Alles gebucht"; ntdlg.close(); $("#ntokdlg").showModal(); };
 $("#ntZurueck").onclick=async()=>{ const von=$("#ntVon").value, bis=$("#ntBis").value; if (!von || !bis){ $("#ntSum").textContent="Für Rückgängig bitte den Zeitraum „Bons vom … bis …“ eintragen."; return; }
   const l=rawBelege.filter(b=>b.nachtragSammel && b.datum && b.datum>=von && b.datum<=bis); if (!l.length){ $("#ntSum").textContent="Im Zeitraum gibt es keine gesammelten Nachträge."; return; }
   const btn=$("#ntZurueck"); if (!btn.classList.contains("armed")){ btn.classList.add("armed"); btn.textContent=`Wirklich ${l.length} Nachträge zurücknehmen?`; setTimeout(()=>{ btn.classList.remove("armed"); btn.textContent="Rückgängig"; }, 6000); return; }
