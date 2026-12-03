@@ -2,6 +2,10 @@
   publish = "public"
   command = "echo 'keine Build-Schritte'"
 
+# Absenderadresse ist kein Geheimnis (steht in jeder Mail): nicht als Geheimnis-Fund werten
+[build.environment]
+  SECRETS_SCAN_OMIT_KEYS = "MAIL_FROM,MAIL_FROM_NAME"
+
 # Bilder und PDFs der Belege (/_blob/<id>) liefert die Funktion files direkt (eigener Pfad in deren config)
 
 [[headers]]

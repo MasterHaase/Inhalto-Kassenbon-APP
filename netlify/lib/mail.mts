@@ -1,5 +1,5 @@
 // E-Mail-Versand über Brevo (Server in der EU). Schlüssel nur als Netlify-Variable BREVO_API_KEY.
-// Absender: MAIL_FROM (z. B. noreply@inhalto.de, Domain muss bei Brevo bestätigt sein).
+// Absender: MAIL_FROM (Adresse einer bei Brevo bestätigten Domain).
 import { dbx } from "./db.mts";
 
 export const mailReady = () => !!(Netlify.env.get("BREVO_API_KEY") && Netlify.env.get("MAIL_FROM"));
