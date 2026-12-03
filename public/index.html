@@ -2034,7 +2034,14 @@ async function dvLaden(){ const r=await fetch("/api/kassenbuch/datev"); dvDaten=
   $("#dvAb").value=c.ab_datum||new Date().toISOString().slice(0,8)+"01";
   for (const id of ["dvEmail","dvModus","dvStunde","dvTag","dvMTag","dvAb","dvSave"]) $("#"+id).disabled=!dvDaten.darfAendern;
   $("#dvInfo").textContent=(dvDaten.gesendet?`Bisher ${dvDaten.gesendet} Belege an DATEV gesendet. `:"")+(c.letzter_status?`Zuletzt: ${c.letzter_status}. `:"")+(dvDaten.mail?"":"Hinweis: Der E-Mail-Versand (Brevo) ist noch nicht eingerichtet, vorher geht nichts raus.");
+  $("#dvInfo").textContent += " " + dvAufteilung($("#dvAb").value);
   dvSicht(); }
+// Warum gehen nicht alle Belege an DATEV Kasse? Aufschlüsselung aller Belege in der App
+function dvAufteilung(ab){ const n={vor:0, ohneDatum:0, kasse:0, pruefen:0, karte:0, privat:0, sonst:0};
+  for (const b of belege){ if (!b.datum){ n.ohneDatum++; continue; } if (ab && b.datum<ab){ n.vor++; continue; }
+    if (imKassenbuch(b)){ if (needsCheck(b)) n.pruefen++; else n.kasse++; } else if (b.bereich==="privat" || b._entnahme && !ausKasse(b)) n.privat++; else if (isBank(b.zahlart)) n.karte++; else n.sonst++; }
+  return `Von ${belege.length} Belegen in der App: ${n.kasse} Kasse und geprüft (gehen an DATEV Kasse)` + (n.pruefen?`, ${n.pruefen} Kasse, aber noch zu prüfen (gehen nach dem Prüfen raus)`:"") + (n.karte?`, ${n.karte} EC- oder Kreditkarte (gehören nicht zur Kasse)`:"") +
+    (n.privat?`, ${n.privat} privat`:"") + (n.sonst?`, ${n.sonst} sonstige oder unbekannte Zahlart`:"") + (n.vor?`, ${n.vor} vor dem Startdatum`:"") + (n.ohneDatum?`, ${n.ohneDatum} ohne Datum`:"") + "."; }
 $("#btnDvUp").onclick=async()=>{ dvMsg(""); dvdlg.showModal(); try { await dvLaden(); } catch(e){ dvMsg("Konnte nicht geladen werden: "+(e?.message||e)); } };
 $("#dvClose").onclick=()=>dvdlg.close();
 async function dvSpeichern(){ const r=await fetch("/api/kassenbuch/datev",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:$("#dvEmail").value.trim(), modus:$("#dvModus").value, stunde:+$("#dvStunde").value, wochentag:+$("#dvTag").value, monatstag:+$("#dvMTag").value, ab_datum:$("#dvAb").value})});
