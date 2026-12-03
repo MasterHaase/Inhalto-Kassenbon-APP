@@ -371,6 +371,8 @@ dialog::backdrop{background:rgba(10,20,16,.55)}
       <p class="exinfo" id="dDatev" hidden></p>
       <p class="exinfo" id="dExp" hidden><span id="dExpTxt"></span><button class="btn small ghost" type="button" id="dExpReset">Als neu markieren</button></p>
       <div class="form">
+        <div id="fNtBox" style="grid-column:1/-1;display:grid;gap:8px" hidden><label class="opt" style="color:var(--text,inherit)"><input type="checkbox" id="fNt"> <span id="fNtTxt">Nachtrag: im laufenden Monat buchen</span></label>
+          <div class="fld" id="fNtDatBox"><label for="fNtDat">Buchungsdatum im Kassenbuch</label><input type="date" id="fNtDat"></div></div>
         <div class="fld" data-k="datum"><label for="fDatum" id="fDatumLbl">Kaufdatum</label><input type="date" id="fDatum"></div>
         <div class="fld" data-k="betrag"><label for="fBetrag">Betrag brutto (€)</label><input id="fBetrag" inputmode="decimal" placeholder="0,00"></div>
         <div class="fld full" data-k="zahlart"><label>Zahlart</label>
@@ -422,6 +424,7 @@ dialog::backdrop{background:rgba(10,20,16,.55)}
         <div class="fld"><label for="sMandant">Mandantennummer</label><input id="sMandant" inputmode="numeric" maxlength="5"></div>
         <div class="fld"><label for="sKasse">Konto Kasse (Bar)</label><input id="sKasse" inputmode="numeric" maxlength="8"></div>
         <div class="fld"><label for="sVk">Verrechnungskonto Kassenbuch</label><input id="sVk" inputmode="numeric" maxlength="8" placeholder="363000"></div>
+        <div class="fld"><label for="sNachtrag">Bar-Bons aus Vormonaten (Nachtrag)</label><select id="sNachtrag"><option value="immer">Immer im laufenden Monat buchen</option><option value="exportiert">Nur wenn der Monat schon exportiert ist</option><option value="aus">Nicht verschieben (alter Monat)</option></select></div>
         <div class="fld"><label for="sBank">Konto Bank (EC)</label><input id="sBank" inputmode="numeric" maxlength="8"></div>
         <div class="fld"><label for="sKredit">Konto Kreditkarte</label><input id="sKredit" inputmode="numeric" maxlength="8"></div>
         <div class="fld"><label for="sPrivat">Konto Privatentnahme</label><input id="sPrivat" inputmode="numeric" maxlength="8"></div>
@@ -973,7 +976,7 @@ async function processPage(q){
     const pdf = await pdfHolder(h);
     const pg = await renderPage(pdf, q.page);
     const r = await saveUnit({canv:[autoCrop(pg)], qrSrc:pg, origCanvas:pg, isPdf:false, scan:true}, h.file, m=>set("run",m), s=>step=s, q, h.hash ? h.hash+"#"+q.page : null);
-    if (r==="dup") set("ok","Verworfen, war schon gescannt"); else if (r==="warn") set("warn","Gespeichert, Auslesen fehlgeschlagen"); else set("ok","Fertig");
+    if (r==="dup") set("ok","Verworfen, war schon gescannt"); else if (r==="warn") set("warn","Gespeichert, Auslesen fehlgeschlagen"); else set("ok",fertigTxt(q));
     pageDone(h);
   } catch(e){ q.state="err"; q.msg = (e && !e.code && e.message && !/request failed/i.test(e.message)) ? e.message : germanErr(e, step); q.retryHolder=true; pageDone(h); renderQueue(); }
 }
@@ -1015,11 +1018,12 @@ async function processFile(file, q){
       if (r==="warn") warnN++; else if (r==="dup") dupN++; else okN++;
     }
     if (dupN && !okN && !warnN){ set("ok", dupN===1 ? "Verworfen, war schon gescannt" : `${dupN} Bons verworfen, waren schon gescannt`); return; }
-    const msg = units.length>1 ? `${okN+warnN} Bons gespeichert` + (dupN?`, ${dupN} doppelt verworfen`:"") : (warnN ? "Gespeichert, Auslesen fehlgeschlagen" : "Fertig");
+    const msg = units.length>1 ? `${okN+warnN} Bons gespeichert` + (dupN?`, ${dupN} doppelt verworfen`:"") : (warnN ? "Gespeichert, Auslesen fehlgeschlagen" : fertigTxt(q));
     set(warnN ? "warn" : "ok", msg + (units.length>1 && warnN ? `, ${warnN} bitte prüfen` : ""));
   } catch(e){ q.state="err"; q.msg = (e && !e.code && e.message && !/request failed/i.test(e.message)) ? e.message : germanErr(e, step); renderQueue(); }
 }
 
+const fertigTxt = q => q && q.nachtrag ? `Fertig. Bon aus dem Vormonat, gebucht als Nachtrag am ${fmtD(q.nachtrag)}` : "Fertig";
 async function sha256(file){ const buf = await file.arrayBuffer(); const h = await crypto.subtle.digest("SHA-256", buf); return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,"0")).join(""); }
 const normTxt = v => String(v||"").toLowerCase().replace(/[^a-z0-9äöüß]/g,"");
 function findDup(d){
@@ -1068,6 +1072,7 @@ async function saveUnit(u, file, prog, setStep, q, hash){
   if (tse){ applyTSE(doc, tse); if (doc.datum) doc.monat = doc.datum.slice(0,7); if (doc.status==="fehler" && doc.betrag!=null && doc.datum) doc.hinweis = "Auslesen fehlgeschlagen, Betrag und Datum aus dem QR-Code übernommen. Händler bitte eintragen."; }
   if (!originalId) doc.originalFehlt = true;
   if (hash) doc.hash = hash;
+  { const bd = nachtragVorschlag(doc); if (bd){ doc.buchungsdatum = bd; doc.monat = bd.slice(0,7); if (q) q.nachtrag = bd; } }
   const ex = findDup(doc);
   if (ex){
     const ch = await askDup(q, ex, doc.tseId && ex.tseId===doc.tseId ? "Der QR-Code (Kasse und Transaktionsnummer) ist identisch mit einem gespeicherten Bon." : "Ein Beleg mit gleichem Datum, Betrag und Händler bzw. gleicher Bon-Nr. ist schon gespeichert.");
@@ -1204,7 +1209,7 @@ function render(){
     const s=document.createElement("div"); s.className="rsub";
     const dt=document.createElement("span"); dt.className="mono"; dt.textContent = b.datum ? fmtD(b.datum) : "ohne Datum"; s.append(dt);
     s.append(pill((ZA[b.zahlart]||"Unbekannt") + (b.karteEnd ? " …"+b.karteEnd : ""), b.zahlart||"unbekannt"));
-    if (b.buchungsdatum) s.append(pill("gebucht am "+fmtD(b.buchungsdatum),"dig"));
+    if (b.buchungsdatum) s.append(pill("Nachtrag, gebucht am "+fmtD(b.buchungsdatum),"warn"));
     if (istRe(b)){ s.append(pill(b.dokumentart==="gutschrift"?"Gutschrift":"Rechnung","dig")); const ds=b.datev?.status;
       s.append(ds==="gesendet" ? pill("an DATEV ✓ "+(b.datev.am?fmtD(b.datev.am.slice(0,10)):""),"dig") : ds==="bereits" ? pill("schon in DATEV","dig") : ds==="nein" || b.datevNein ? pill("nicht an DATEV","pe") : pill("DATEV wartet","warn")); }
     else if (b.datevKasse) s.append(pill("an DATEV ✓ "+fmtD(String(b.datevKasse.am||"").slice(0,10)),"dig"));
@@ -1251,6 +1256,7 @@ function openDlg(id){
   $("#fDatum").value=b.datum||""; $("#fBetrag").value=fmtN(b.betrag); $("#fHaendler").value=b.haendler||""; fillKat(b.kategorie||b.beschreibung||""); $("#fArt").value=b.artikel||"";
   const m19=(b.mwst||[]).find(m=>m.satz===19), m7=(b.mwst||[]).find(m=>m.satz===7);
   $("#fM19").value=fmtN(m19?.steuer); $("#fM7").value=fmtN(m7?.steuer); $("#fBnr").value=b.belegnummer||""; $("#fQuelle").value=b.quelle||"foto";
+  $("#fNt").checked = !!b.buchungsdatum || (!b.nachtragAus && !!nachtragVorschlag(b)); $("#fNtDat").value = b.buchungsdatum || nachtragVorschlag({...b, bereich:b.bereich}) || tagVon(Date.now()); ntSicht();
   setZ(b.zahlart); $("#fKarte").value=b.karteEnd||""; $("#fEinl").checked = !b.einlageAus; $("#fEinlTxt").textContent = "Lebensmittel und Getränke als Einlage in die Firma" + (b._einlageSum>0 ? ` (${fmtE(b._einlageSum)})` : b.bereich==="privat" ? " (auf diesem Bon keine gefunden)" : ""); setB(b._entnahme ? "gk" : b.bereich); bereichTouched=false; $("#fNeuKarte").value=""; updNeuKarte();
   const uns = new Set(b.geprueft ? [] : (b.unsicher||[]).map(k=>k==="lieferant"?"haendler":k));
   document.querySelectorAll(".fld[data-k]").forEach(f=>{ const k=f.dataset.k; f.classList.toggle("unsure", uns.has(k) || ((k==="mwst19"||k==="mwst7") && uns.has("mwst"))); });
@@ -1297,7 +1303,12 @@ function renderPos(b){
     for (const k of ["",...KAT]){ const o=document.createElement("option"); o.value=k; o.textContent=k||"wie Beleg"; sel.append(o); } sel.value=p.kategorie||"";
     r.append(t,v,sel); box.append(r); });
 }
-function setZ(z){ curZ=z; document.querySelectorAll("#fZahl button").forEach(x=>x.setAttribute("aria-pressed", String(x.dataset.z===z))); }
+function ntSicht(){ if (!cur) return; const d=$("#fDatum").value, t=tagVon(cur.erstellt||Date.now());
+  const sicht = !istRe(cur) && (!!cur.buchungsdatum || (!!d && d.slice(0,7) < t.slice(0,7) && (curZ==="bar" || curZ==="privatkarte" || einlBon(cur))));
+  $("#fNtBox").hidden=!sicht; $("#fNtDatBox").hidden=!$("#fNt").checked;
+  $("#fNtTxt").textContent = d ? `Nachtrag: Bon vom ${fmtD(d)} im laufenden Monat buchen (Kassenbuch nicht rückwirkend)` : "Nachtrag: im laufenden Monat buchen"; }
+$("#fNt").onchange=ntSicht; $("#fDatum").addEventListener("change", ntSicht); $("#fNtDat").addEventListener("change", ntSicht);
+function setZ(z){ curZ=z; if (typeof ntSicht==="function") setTimeout(ntSicht); document.querySelectorAll("#fZahl button").forEach(x=>x.setAttribute("aria-pressed", String(x.dataset.z===z))); }
 document.querySelectorAll("#fZahl button").forEach(x=>x.onclick=()=>{ setZ(x.dataset.z); $("#fZahl").classList.remove("unsure"); setB(curZ==="privatkarte" && curB!=="privat" ? "geschaeft" : curB); if (curZ==="privatkarte") bereichTouched=true; updNeuKarte(); });
 $("#dClose").onclick=()=>dlg.close();
 dlg.addEventListener("click",e=>{ if (e.target===dlg) dlg.close(); });
@@ -1321,7 +1332,10 @@ $("#dSave").onclick=async()=>{
   if (Array.isArray(cur.positionen) && cur.positionen.length){ const np=cur.positionen.map(p=>({...p})); document.querySelectorAll("#fPos select").forEach(sel=>{ const p=np[+sel.dataset.i]; if (p) p.kategorie=sel.value||null; }); extra.positionen=np; }
   const upd={ ...extra, datum, betrag, zahlart:curZ, haendler:$("#fHaendler").value.trim().slice(0,60), kategorie:$("#fKat").value, artikel:$("#fArt").value.trim().slice(0,120),
     belegnummer:$("#fBnr").value.trim().slice(0,40), quelle:$("#fQuelle").value, mwst:mw, monat: cur.buchungsdatum ? cur.buchungsdatum.slice(0,7) : (datum?datum.slice(0,7):cur.monat), geprueft:true, unsicher:[], status: cur.status==="lesen"?"lesen":"fertig", hinweis:null };
-  const savedId=cur.id, moved = datum && datum.slice(0,7)!==curM;
+  { const vis=!$("#fNtBox").hidden, an=vis && $("#fNt").checked && /^\d{4}-\d{2}-\d{2}$/.test($("#fNtDat").value) && datum && $("#fNtDat").value > datum;
+    upd.buchungsdatum = an ? $("#fNtDat").value : null; upd.nachtragAus = vis && !$("#fNt").checked;
+    upd.monat = upd.buchungsdatum ? upd.buchungsdatum.slice(0,7) : (datum?datum.slice(0,7):cur.monat); }
+  const savedId=cur.id, moved = upd.monat!==curM;
   if (cur.exportiert) upd.nachExportGeaendert = Date.now();
   if (istRe(cur)){ const nr=$("#fBnr").value.trim().slice(0,40);
     Object.assign(upd, {rechnungsnr:nr, rechnungsnrNorm:nr.toLowerCase().replace(/[^a-z0-9]/g,"").replace(/^0+/,""), faellig:$("#fFaellig").value||null, konto:$("#fKonto").value.replace(/\D/g,"").slice(0,8)||null,
@@ -1333,8 +1347,8 @@ $("#dSave").onclick=async()=>{
       try { const ref=ecol.doc("lieferanten"); const sn=await ref.get(); if (sn.exists) await ref.update(u); else await ref.set(u); } catch(e){} } }
   try { await col.doc(savedId).update(upd); dlg.close();
     const nx = nextCheck(savedId);
-    if (nx){ toast(moved ? "Gespeichert, liegt jetzt in "+mLabel(datum.slice(0,7))+". Nächster Beleg." : "Gespeichert. Nächster Beleg."); setTimeout(()=>openDlg(nx.id), 150); }
-    else toast(moved ? "Gespeichert. Beleg liegt jetzt in "+mLabel(datum.slice(0,7))+"." : "Gespeichert. Alles geprüft."); }
+    if (nx){ toast(moved ? "Gespeichert, liegt jetzt in "+mLabel(upd.monat)+". Nächster Beleg." : "Gespeichert. Nächster Beleg."); setTimeout(()=>openDlg(nx.id), 150); }
+    else toast(moved ? "Gespeichert. Beleg liegt jetzt in "+mLabel(upd.monat)+"." : "Gespeichert. Alles geprüft."); }
   catch(e){ toast("Speichern fehlgeschlagen. Bitte erneut versuchen."); }
 };
 $("#dDel").onclick=async()=>{
@@ -1404,7 +1418,7 @@ const KONTEN = {
   SKR04: {kasse:"1600", bank:"1800", kredit:"361000", privat:"2100", einlage:"2180", we7:"530020", we19:"540020", kat:{"Lebensmittel":"530020","Getränke":"540030","Reinigungsmittel":"685013","Deko und Blumen":"685045","Gästeaufwendungen":"685028","Porto":"680000","Bürobedarf":"681500","Benzin und Diesel":"653000","Fahrzeugkosten sonstige":"657000","Instandhaltung":"633500","Leuchtmittel":"633515","Werkzeug und Material":"684500","Bewirtung":"664000","Reisekosten und Parken":"667000","Telefon und Internet":"680500","Fachliteratur":"682000","Geschenke":"661000","Schwimmbad":"649051","Barauszahlung und Lohn":"372000","Sonstige Betriebskosten":"685055","Nicht zuordenbar":"137001"}}
 };
 const BU = {19:"9", 7:"8"};   // DATEV-Steuerschlüssel Vorsteuer 19 % / 7 %
-function defaultCfg(skr="SKR03"){ const k=KONTEN[skr]; return {skr, berater:"", mandant:"", wjMonat:"01", kontenlaenge:"4", kasse:k.kasse, bank:k.bank, kredit:k.kredit, privat:k.privat, einlage:k.einlage, we7:k.we7, we19:k.we19, weAktiv:false, split:"kategorie", stapel:"aus", vkKasse:"363000", kat:{...k.kat}}; }
+function defaultCfg(skr="SKR03"){ const k=KONTEN[skr]; return {skr, berater:"", mandant:"", wjMonat:"01", kontenlaenge:"4", kasse:k.kasse, bank:k.bank, kredit:k.kredit, privat:k.privat, einlage:k.einlage, we7:k.we7, we19:k.we19, weAktiv:false, split:"kategorie", stapel:"aus", vkKasse:"363000", nachtrag:"immer", kat:{...k.kat}}; }
 let datevCfg = defaultCfg(), ecol = null;
 function cfgFrom(d){ const c={...defaultCfg(d?.skr==="SKR04"?"SKR04":"SKR03"), ...(d||{})}; c.kat={...KONTEN[c.skr].kat, ...(d?.kat||{})}; return c; }
 
@@ -1486,7 +1500,7 @@ function positionenXlsx(list){
 const sdlg = $("#sdlg");
 function fillCfgForm(){
   const c=datevCfg; $("#sSkr").value=c.skr; $("#sBerater").value=c.berater||""; $("#sMandant").value=c.mandant||""; $("#sWj").value=c.wjMonat||"01";
-  $("#sKasse").value=c.kasse; $("#sVk").value=c.vkKasse||""; $("#sBank").value=c.bank; $("#sKredit").value=c.kredit; $("#sPrivat").value=c.privat||KONTEN[c.skr].privat; $("#sEinlage").value=c.einlage||KONTEN[c.skr].einlage; $("#sStapel").value=["karte","bank"].includes(c.stapel)?c.stapel:"aus"; $("#sKred").value=c.kreditor||""; $("#sLen").value=String(c.kontenlaenge||"4"); $("#sSplit").value=c.split||"kategorie"; $("#sWe").checked=!!c.weAktiv; $("#sWe7").value=c.we7||""; $("#sWe19").value=c.we19||"";
+  $("#sKasse").value=c.kasse; $("#sVk").value=c.vkKasse||""; $("#sNachtrag").value=["immer","exportiert","aus"].includes(c.nachtrag)?c.nachtrag:"immer"; $("#sBank").value=c.bank; $("#sKredit").value=c.kredit; $("#sPrivat").value=c.privat||KONTEN[c.skr].privat; $("#sEinlage").value=c.einlage||KONTEN[c.skr].einlage; $("#sStapel").value=["karte","bank"].includes(c.stapel)?c.stapel:"aus"; $("#sKred").value=c.kreditor||""; $("#sLen").value=String(c.kontenlaenge||"4"); $("#sSplit").value=c.split||"kategorie"; $("#sWe").checked=!!c.weAktiv; $("#sWe7").value=c.we7||""; $("#sWe19").value=c.we19||"";
   $("#sMVon").value=c.mailVon||"buchhaltung@hotel-am-chiemsee.de"; $("#sMAn").value=c.mailAn||""; $("#sMCc").value=c.mailCc||""; $("#sMBetr").value=c.mailBetreff||MAIL_BETREFF; $("#sMText").value=c.mailText||MAIL_TEXT;
   const t=$("#sKat"); t.replaceChildren();
   for (const k of KAT){ const f=document.createElement("div"); f.className="fld"; const l=document.createElement("label"); l.textContent=k; const i=document.createElement("input"); i.inputMode="numeric"; i.maxLength=8; i.dataset.kat=k; i.value=c.kat[k]||""; l.htmlFor=i.id="sk_"+KAT.indexOf(k); f.append(l,i); t.append(f); }
@@ -1498,7 +1512,7 @@ $("#sSkr").onchange=e=>{ const d=defaultCfg(e.target.value); datevCfg={...datevC
 $("#sSave").onclick=async()=>{
   const kat={}; document.querySelectorAll("#sKat input").forEach(i=>{ kat[i.dataset.kat]=i.value.replace(/\D/g,""); });
   const c={ skr:$("#sSkr").value, berater:$("#sBerater").value.replace(/\D/g,"").slice(0,7), mandant:$("#sMandant").value.replace(/\D/g,"").slice(0,5), wjMonat:$("#sWj").value,
-    kontenlaenge:$("#sLen").value||"4", split:$("#sSplit").value, weAktiv:$("#sWe").checked, we7:$("#sWe7").value.replace(/\D/g,""), we19:$("#sWe19").value.replace(/\D/g,""), mailVon:$("#sMVon").value.trim().slice(0,120), mailAn:$("#sMAn").value.trim().slice(0,300), mailCc:$("#sMCc").value.trim().slice(0,300), mailBetreff:$("#sMBetr").value.trim().slice(0,150), mailText:$("#sMText").value.slice(0,3000), kasse:$("#sKasse").value.replace(/\D/g,""), vkKasse:$("#sVk").value.replace(/\D/g,""), bank:$("#sBank").value.replace(/\D/g,""), kredit:$("#sKredit").value.replace(/\D/g,""), privat:$("#sPrivat").value.replace(/\D/g,""), einlage:$("#sEinlage").value.replace(/\D/g,""), stapel:$("#sStapel").value, kreditor:$("#sKred").value.replace(/\D/g,"").slice(0,9), kat };
+    kontenlaenge:$("#sLen").value||"4", nachtrag:$("#sNachtrag").value, split:$("#sSplit").value, weAktiv:$("#sWe").checked, we7:$("#sWe7").value.replace(/\D/g,""), we19:$("#sWe19").value.replace(/\D/g,""), mailVon:$("#sMVon").value.trim().slice(0,120), mailAn:$("#sMAn").value.trim().slice(0,300), mailCc:$("#sMCc").value.trim().slice(0,300), mailBetreff:$("#sMBetr").value.trim().slice(0,150), mailText:$("#sMText").value.slice(0,3000), kasse:$("#sKasse").value.replace(/\D/g,""), vkKasse:$("#sVk").value.replace(/\D/g,""), bank:$("#sBank").value.replace(/\D/g,""), kredit:$("#sKredit").value.replace(/\D/g,""), privat:$("#sPrivat").value.replace(/\D/g,""), einlage:$("#sEinlage").value.replace(/\D/g,""), stapel:$("#sStapel").value, kreditor:$("#sKred").value.replace(/\D/g,"").slice(0,9), kat };
   try { if (ecol) await ecol.doc("datev").set(c); datevCfg=cfgFrom(c); sdlg.close(); render(); toast("Einstellungen gespeichert."); }
   catch(e){ const m=$("#sMsg"); m.textContent="Speichern fehlgeschlagen. Bitte erneut versuchen."; m.hidden=false; }
 };
@@ -1519,7 +1533,7 @@ drop.addEventListener("drop",e=>{e.preventDefault(); drop.classList.remove("over
 document.addEventListener("paste",e=>{ const fs=[...(e.clipboardData?.files||[])].filter(f=>/^image\/|pdf/.test(f.type)); if (fs.length) enqueue(fs); });
 
 /* ---------- Export ---------- */
-function numbered(){ const items=belege.filter(b=>b.monat===curM && (b.bereich==="geschaeft" || einlBon(b))).map(b=>b.buchungsdatum ? {...b, datum:b.buchungsdatum, belegdatum:b.datum, haendler:`${b.haendler||"Beleg"} (Beleg vom ${fmtD(b.datum)})`} : b).sort((a,b)=>(a.datum||"9999").localeCompare(b.datum||"9999") || a.erstellt-b.erstellt); const [y,m]=curM.split("-"), pre=`${y}${m}-`, pad=i=>pre+String(i).padStart(3,"0");
+function numbered(){ const items=belege.filter(b=>b.monat===curM && (b.bereich==="geschaeft" || einlBon(b))).map(b=>b.buchungsdatum ? {...b, datum:b.buchungsdatum, belegdatum:b.datum, haendler:`${b.haendler||"Beleg"} (Nachtrag: Bon vom ${fmtD(b.datum)})`, nachtrag:true} : b).sort((a,b)=>(a.datum||"9999").localeCompare(b.datum||"9999") || a.erstellt-b.erstellt); const [y,m]=curM.split("-"), pre=`${y}${m}-`, pad=i=>pre+String(i).padStart(3,"0");
   // Bereits exportierte Belege behalten ihre Nummer, nachgereichte bekommen die nächsten freien Nummern
   const fest=b=>b.exportiert && b.exportNr && b.exportNr.startsWith(pre) ? b.exportNr : null;
   let max=0; for (const b of items){ const f=fest(b); if (f) max=Math.max(max, parseInt(f.slice(pre.length),10)||0); }
@@ -1660,6 +1674,15 @@ function kontRows(b){
     const konto=kto(b.konto||aufwandKonto(r.kat, r.satz)); const k=konto+"|"+(r.satz??""); const e=g.get(k)||{konto, kat:r.kat, satz:r.satz, brutto:0, art:"Ausgabe", gegen:zahlweg(b).konto}; e.brutto=r2e(e.brutto+r.brutto); g.set(k,e); }
   return [...g.values()];
 }
+// Nachtrag: Bar-Bons aus einem Vormonat werden im laufenden Monat gebucht (Kassenbuch kann nicht rückwirkend gebucht werden)
+const NACHTRAG_AB = Date.parse("2026-12-03T00:00:00+01:00"); // gilt für Bons, die ab diesem Tag erfasst werden
+const tagVon = ts => { const d=new Date(ts); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
+function nachtragVorschlag(b){ // Buchungsdatum für einen Nachtrag oder null
+  const modus = datevCfg.nachtrag || "immer"; if (modus==="aus" || !b.datum || !b.erstellt || b.erstellt < NACHTRAG_AB) return null;
+  if (!((ausKasse(b) && b.bereich!=="privat") || einlBon(b))) return null;
+  const erf = tagVon(b.erstellt); if (b.datum.slice(0,7) >= erf.slice(0,7)) return null;
+  if (modus==="exportiert" && !belege.some(x=>x.id!==b.id && x.monat===b.datum.slice(0,7) && (x.kbExportiert||x.exportiert))) return null;
+  return erf; }
 const imKassenbuch = b => (ausKasse(b) && b.bereich!=="privat") || einlBon(b);
 const bankList = list => list.filter(b=>!imKassenbuch(b) && b.bereich!=="privat");
 const kbList = list => list.filter(imKassenbuch);
