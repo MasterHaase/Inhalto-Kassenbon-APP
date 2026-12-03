@@ -228,6 +228,9 @@ dialog::backdrop{background:rgba(10,20,16,.55)}
 .busy .bar i{display:block;height:100%;width:0;background:#0f6b5a;transition:width .3s}
 .busy p{margin:0;font-size:.95rem;line-height:1.4;word-break:break-word}
 .busy .bxok{margin-top:14px;width:100%}
+.zre{display:none} .reMode .zre{display:block} .reMode [data-k=bereich],.reMode [data-z=privatkarte],.reMode #fNeuKarteBox{display:none!important} .reOnly{display:none} .reMode .reOnly{display:flex} .reMode label.reOnly{display:flex;gap:8px;align-items:center}
+.pdfpg{display:block;max-width:100%;height:auto;margin:0 auto 8px;background:#fff;border-radius:6px}
+.prtab{width:100%;border-collapse:collapse;font-size:13px} .prtab th,.prtab td{padding:6px 4px;border-bottom:1px solid var(--line,#ddd);text-align:left;vertical-align:top} .prtab td.r{text-align:right;white-space:nowrap} .prwrap{max-height:50vh;overflow:auto}
 </style>
 
 <div class="wrap">
@@ -296,6 +299,7 @@ dialog::backdrop{background:rgba(10,20,16,.55)}
       <button class="chip" data-f="bar" aria-pressed="false" type="button" id="chipBar">Bar</button>
       <button class="chip" data-f="karte" aria-pressed="false" type="button">EC / Karte</button>
       <button class="chip" data-f="sonstig" aria-pressed="false" type="button">Sonstige</button>
+      <button class="chip" data-f="rechnung" aria-pressed="false" type="button">Rechnungen</button>
       <button class="chip" data-f="pruefen" aria-pressed="false" type="button">Zu prüfen</button>
       <button class="chip" data-f="neu" aria-pressed="false" type="button" id="chipNeu" hidden>Neu</button>
     </div>
@@ -342,7 +346,7 @@ dialog::backdrop{background:rgba(10,20,16,.55)}
       <button class="btn" type="button" data-ex="zip">Belege einzeln · ZIP<small>Alle, in Ordnern Kasse / Bank / Kreditkarte</small></button>
       <span id="zipZiele" style="display:contents"></span>
       <button class="btn" type="button" data-ex="bilderpdf">Bonbilder · PDF<small>Alle Bilder, ein Bon pro Seite</small></button>
-      <button class="btn" type="button" data-ex="datev" id="exDatevBtn" hidden>DATEV-Buchungsstapel<small>Nur Kartenzahlungen (Bar kommt über die Hotelsoftware)</small></button>
+      <button class="btn" type="button" data-ex="datev" id="exDatevBtn" hidden>DATEV-Buchungsstapel<small id="exDatevSub">Nur Kartenzahlungen (Bar kommt über die Hotelsoftware)</small></button>
       <button class="btn" type="button" data-ex="positionen">Einzelartikel · Excel<small>Nur Kassenbuch: jeder Artikel eine Zeile</small></button>
       <button class="btn" type="button" data-ex="poscsv">Einzelartikel · CSV<small>Zwei CSV-Dateien: Artikel und Buchungen</small></button>
       <button class="btn" type="button" data-ex="kasse">Bar-Ausgaben einfach · CSV<small>Nur Bar-Ausgaben, ein Beleg pro Zeile</small></button>
@@ -350,7 +354,7 @@ dialog::backdrop{background:rgba(10,20,16,.55)}
     <p class="status" id="exStatus"></p>
     <div class="exnew" id="exMailBox" hidden><button class="btn primary" type="button" id="exSend" hidden>Jetzt per E-Mail senden</button><button class="btn" type="button" id="exMail">Als E-Mail-Entwurf herunterladen</button><label><input type="checkbox" id="exMailImgs" checked> Belegbilder mitschicken (verkleinert)</label><span class="hint" id="exMailTxt" style="margin:0;flex-basis:100%"></span></div>
     <p class="exinfo" id="exInfo"><span id="exInfoTxt"></span><button class="btn small ghost" type="button" id="exMarkAll">Alle als exportiert markieren</button></p>
-    <button class="btn small" type="button" id="btnDatev">DATEV-Einstellungen (Kontenrahmen, Konten, Berater-Nr.)</button> <button class="btn small" type="button" id="btnKbApi">Kassenbuch-Schnittstelle (API)</button> <button class="btn small" type="button" id="btnDvUp">Belegbilder Kasse an DATEV</button>
+    <button class="btn small" type="button" id="btnDatev">DATEV-Einstellungen (Kontenrahmen, Konten, Berater-Nr.)</button> <button class="btn small" type="button" id="btnKbApi">Kassenbuch-Schnittstelle (API)</button> <button class="btn small" type="button" id="btnDvUp">Belegbilder Kasse an DATEV</button> <button class="btn small" type="button" id="btnPf">Rechnungen aus dem Postfach</button> <button class="btn small" type="button" id="btnPr">Versand-Protokoll</button>
     <button class="btn small ghost" type="button" id="btnBildPruef">Bilder prüfen</button> <button class="btn small ghost" type="button" id="btnBildZu">Alte Bilder zuordnen</button><pre class="hint" id="bildPruef" hidden style="white-space:pre-wrap;user-select:all"></pre>
     <p class="notice">Hinweis: Diese App bereitet Belege für DATEV vor. Sie ist selbst kein GoBD-konformes Kassenbuch. Das Kassenbuch wird in der Hotelsoftware geführt. Belegnummern werden beim Export je Monat nach Datum vergeben. Nachgereichte Belege bekommen danach die nächste freie Nummer, bereits exportierte behalten ihre.</p>
   </section>
@@ -364,15 +368,17 @@ dialog::backdrop{background:rgba(10,20,16,.55)}
       <div class="imgact"><button class="btn small" type="button" id="dAddFoto">+ Foto hinzufügen</button><button class="btn small ghost" type="button" id="dDelFoto" hidden>Letztes Foto entfernen</button><input type="file" id="inAddFoto" accept="image/*" multiple hidden></div>
       <p class="status" id="dFotoMsg" hidden></p>
       <p class="aihint" id="dHint" hidden></p>
+      <p class="exinfo" id="dDatev" hidden></p>
       <p class="exinfo" id="dExp" hidden><span id="dExpTxt"></span><button class="btn small ghost" type="button" id="dExpReset">Als neu markieren</button></p>
       <div class="form">
-        <div class="fld" data-k="datum"><label for="fDatum">Kaufdatum</label><input type="date" id="fDatum"></div>
+        <div class="fld" data-k="datum"><label for="fDatum" id="fDatumLbl">Kaufdatum</label><input type="date" id="fDatum"></div>
         <div class="fld" data-k="betrag"><label for="fBetrag">Betrag brutto (€)</label><input id="fBetrag" inputmode="decimal" placeholder="0,00"></div>
         <div class="fld full" data-k="zahlart"><label>Zahlart</label>
           <div class="seg" id="fZahl">
             <button type="button" data-z="bar">Bar</button><button type="button" data-z="ec">EC-Karte</button>
             <button type="button" data-z="kreditkarte">Kreditkarte</button><button type="button" data-z="sonstig">Sonstige</button>
             <button type="button" data-z="privatkarte" class="zfull">Private Karte, aus der Kasse erstattet</button>
+            <button type="button" data-z="ueberweisung" class="zre">Überweisung</button><button type="button" data-z="lastschrift" class="zre">Lastschrift</button>
           </div></div>
         <div class="fld" data-k="karte"><label for="fKarte">Karte, letzte 4 Ziffern</label><input id="fKarte" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="Ziffern eintragen oder ändern" autocomplete="off" autocorrect="off" spellcheck="false" name="kende" enterkeyhint="done"></div>
         <div class="fld full" data-k="bereich"><label>Bereich</label>
@@ -381,13 +387,18 @@ dialog::backdrop{background:rgba(10,20,16,.55)}
           <label class="opt" id="fEinlBox" hidden><input type="checkbox" id="fEinl"> <span id="fEinlTxt">Lebensmittel und Getränke als Einlage in die Firma</span></label></div>
         <div class="fld full newcard" id="fNeuKarteBox" hidden><label for="fNeuKarte" id="fNeuKarteLbl">Neue Karte merken</label>
           <select id="fNeuKarte"><option value="">Nicht merken</option><option value="geschaeft|ec">Geschäft EC</option><option value="geschaeft|kreditkarte">Geschäft Kreditkarte</option><option value="privat|ec">Privat EC</option><option value="privat|kreditkarte">Privat Kreditkarte</option></select></div>
-        <div class="fld" data-k="haendler"><label for="fHaendler">Händler</label><input id="fHaendler"></div>
+        <div class="fld" data-k="haendler"><label for="fHaendler" id="fHaendlerLbl">Händler</label><input id="fHaendler"></div>
         <div class="fld" data-k="kategorie"><label for="fKat">Kategorie</label><select id="fKat"></select></div>
         <div class="fld full" data-k="artikel"><label for="fArt">Was wurde gekauft</label><input id="fArt" placeholder="z. B. Kaffee, Milch, Spülmittel"></div>
         <details class="more full" id="fPosBox"><summary id="fPosSum">Einzelpositionen</summary><div class="poslist" id="fPos"></div></details>
         <div class="fld" data-k="mwst19"><label for="fM19">USt 19 % (€)</label><input id="fM19" inputmode="decimal" placeholder="0,00"></div>
         <div class="fld" data-k="mwst7"><label for="fM7">USt 7 % (€)</label><input id="fM7" inputmode="decimal" placeholder="0,00"></div>
-        <div class="fld" data-k="belegnummer"><label for="fBnr">Bon-Nr. vom Beleg</label><input id="fBnr"></div>
+        <div class="fld" data-k="rechnungsnr"><label for="fBnr" id="fBnrLbl">Bon-Nr. vom Beleg</label><input id="fBnr"></div>
+        <div class="fld reOnly" data-k="faellig"><label for="fFaellig">Fällig am</label><input type="date" id="fFaellig"></div>
+        <div class="fld reOnly" data-k="konto"><label for="fKonto">Aufwandskonto</label><input id="fKonto" inputmode="numeric" maxlength="8" placeholder="sonst nach Kategorie"></div>
+        <div class="fld reOnly" data-k="kreditor"><label for="fKred">Kreditor (optional)</label><input id="fKred" inputmode="numeric" maxlength="9" placeholder="sonst Sammelkonto"></div>
+        <label class="opt full reOnly" id="fMerkBox"><input type="checkbox" id="fMerk" checked> <span>Konto, Kategorie und Zahlart für diesen Lieferanten merken</span></label>
+        <label class="opt full reOnly" id="fDvNeinBox"><input type="checkbox" id="fDvNein"> <span>Nicht an DATEV senden</span></label>
         <div class="fld" data-k="quelle"><label for="fQuelle">Quelle</label><select id="fQuelle"><option value="foto">Foto</option><option value="digital">Digitaler Bon (App, PDF)</option></select></div>
       </div>
     </div>
@@ -415,7 +426,8 @@ dialog::backdrop{background:rgba(10,20,16,.55)}
         <div class="fld"><label for="sKredit">Konto Kreditkarte</label><input id="sKredit" inputmode="numeric" maxlength="8"></div>
         <div class="fld"><label for="sPrivat">Konto Privatentnahme</label><input id="sPrivat" inputmode="numeric" maxlength="8"></div>
         <div class="fld"><label for="sEinlage">Konto Privateinlage</label><input id="sEinlage" inputmode="numeric" maxlength="8"></div>
-        <div class="fld"><label for="sStapel">DATEV-Buchungsstapel</label><select id="sStapel"><option value="aus">Nicht erstellen</option><option value="karte">Nur Kartenzahlungen</option></select></div>
+        <div class="fld"><label for="sStapel">DATEV-Buchungsstapel</label><select id="sStapel"><option value="aus">Nicht erstellen</option><option value="karte">Nur Kartenzahlungen</option><option value="bank">Rechnungen und Kartenzahlungen</option></select></div>
+        <div class="fld"><label for="sKred">Kreditor für Rechnungen (Sammelkonto)</label><input id="sKred" inputmode="numeric" maxlength="9" placeholder="mit Steuerberater abstimmen"></div>
         <div class="fld"><label for="sLen">Sachkontenlänge</label><select id="sLen"><option value="4">4-stellig</option><option value="5">5-stellig</option><option value="6">6-stellig</option><option value="7">7-stellig</option><option value="8">8-stellig</option></select></div>
         <div class="fld"><label for="sSplit">Aufteilung je Beleg</label><select id="sSplit"><option value="satz">Nach Steuersatz (Artikelgruppen)</option><option value="kategorie">Nach Kategorie und Steuersatz</option></select></div>
         <div style="grid-column:1/-1"><label class="opt"><input type="checkbox" id="sWe"> Lebensmittel je Steuersatz auf eigenes Konto buchen</label></div>
@@ -540,6 +552,43 @@ Erwartete Antwort: HTTP 2xx. Beim Test ist "test": true und "buchungen" leer.</p
     <div class="dfoot"><button class="btn ghost" type="button" id="dvJetzt">Jetzt senden</button><span class="sp"></span><button class="btn primary" type="button" id="dvSave">Speichern</button></div>
   </div>
 </dialog>
+<dialog id="pfdlg">
+  <div class="dlg">
+    <div class="dhead"><h3>Rechnungen aus dem Postfach</h3><button class="iconbtn" type="button" id="pfClose" aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="dbody">
+      <p class="hint">Die App liest Rechnungs-Mails aus deinem Microsoft-365-Postfach (nur lesen, nichts wird verändert oder gelöscht), liest die PDF-Rechnungen aus und legt sie als Beleg „Rechnung“ an. Dort kannst du sie vorkontieren. Neue Rechnungen schickt die App einmal an die DATEV-Upload-Adresse für den Rechnungseingang. Rechnungen kommen nie ins Kassenbuch.</p>
+      <p class="hint" id="pfStatus"></p>
+      <div class="form">
+        <div class="fld full"><label for="pfMailbox">Postfach (Adresse)</label><input id="pfMailbox" type="email" placeholder="z. B. buchhaltung@deine-firma.de"></div>
+        <div class="fld full"><label for="pfOrdner">Ordner (durch Komma getrennt)</label><input id="pfOrdner" placeholder="Posteingang, Bearbeitet"></div>
+        <div class="fld"><label for="pfAb">Mails ab Datum</label><input id="pfAb" type="date"></div>
+        <div class="fld"><label for="pfModus">Senden an DATEV</label><select id="pfModus"><option value="auto">Automatisch, nur Unsicheres wartet auf Prüfung</option><option value="pruefen">Erst nachdem ich die Rechnung geprüft habe</option></select></div>
+        <div class="fld full"><label for="pfDatev">DATEV-Upload-Adresse Rechnungseingang</label><input id="pfDatev" type="email" placeholder="…@uploadmail.datev.de"></div>
+        <div class="fld full"><label for="pfSendenAb">App sendet an DATEV für Mails ab (leer = aus)</label><input id="pfSendenAb" type="datetime-local"></div>
+        <div class="fld full"><label for="pfAus">Absender, die nie an DATEV gehen (eine je Zeile)</label><textarea id="pfAus" rows="3" placeholder="faktura@das-optimum.de"></textarea></div>
+      </div>
+      <p class="hint">Wichtig: Alle Mails vor dem Zeitpunkt „App sendet ab“ gelten als schon in DATEV. Diese Rechnungen holt die App nur zum Vorkontieren und schickt sie nie. Trage hier den Zeitpunkt ein, an dem du den Versand an DATEV in Power Automate ausschaltest.</p>
+      <p class="hint" id="pfMsg" hidden></p>
+    </div>
+    <div class="dfoot"><button class="btn ghost" type="button" id="pfVerb">Mit Microsoft verbinden</button><button class="btn ghost" type="button" id="pfJetzt">Jetzt abrufen</button><button class="btn ghost" type="button" id="pfTrennen" hidden>Trennen</button><span class="sp"></span><button class="btn primary" type="button" id="pfSave">Speichern</button></div>
+  </div>
+</dialog>
+<dialog id="prdlg">
+  <div class="dlg">
+    <div class="dhead"><h3>Versand-Protokoll DATEV</h3><button class="iconbtn" type="button" id="prClose" aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="dbody">
+      <p class="hint">Jeder Beleg, den die App an DATEV geschickt hat: wann, an welche Adresse, welche Datei und ob es geklappt hat. Fehlgeschlagene Versuche stehen auch hier. Die App versucht sie beim nächsten Lauf erneut.</p>
+      <div class="form">
+        <div class="fld"><label for="prVon">Von</label><input id="prVon" type="date"></div>
+        <div class="fld"><label for="prBis">Bis</label><input id="prBis" type="date"></div>
+        <div class="fld full"><label for="prArt">Art</label><select id="prArt"><option value="">Alle</option><option value="kasse">Kasse (Belegbilder)</option><option value="rechnung">Rechnungseingang</option></select></div>
+      </div>
+      <p class="hint" id="prSum"></p>
+      <div class="prwrap"><table class="prtab"><thead><tr><th>Gesendet</th><th>Beleg</th><th>Art</th><th class="r">Betrag</th><th>Ergebnis</th></tr></thead><tbody id="prBody"></tbody></table></div>
+    </div>
+    <div class="dfoot"><button class="btn ghost" type="button" id="prCsv">Als CSV</button><button class="btn ghost" type="button" id="prPdf">Als PDF</button><span class="sp"></span><button class="btn primary" type="button" id="prLaden">Anzeigen</button></div>
+  </div>
+</dialog>
 <dialog id="kdlg">
   <div class="dlg">
     <div class="dhead"><h3>Meine Karten</h3><button class="iconbtn" type="button" id="kClose" aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
@@ -574,7 +623,8 @@ Erwartete Antwort: HTTP 2xx. Beim Test ist "test": true und "buchungen" leer.</p
 (() => {
 "use strict";
 const $ = s => document.querySelector(s);
-const ZA = {bar:"Bar", ec:"EC-Karte", kreditkarte:"Kreditkarte", privatkarte:"Private Karte, aus Kasse", sonstig:"Sonstige", unbekannt:"Unbekannt"};
+const ZA = {bar:"Bar", ec:"EC-Karte", kreditkarte:"Kreditkarte", privatkarte:"Private Karte, aus Kasse", ueberweisung:"Überweisung", lastschrift:"Lastschrift", sonstig:"Sonstige", unbekannt:"Unbekannt"};
+const istRe = b => b && b.belegtyp==="rechnung";
 const MON = ["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
 const fmtE = n => (Number(n)||0).toLocaleString("de-DE",{style:"currency",currency:"EUR"});
 const fmtN = n => (n==null||n==="") ? "" : (Number(n)||0).toLocaleString("de-DE",{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:false});
@@ -1029,6 +1079,7 @@ async function saveUnit(u, file, prog, setStep, q, hash){
 }
 
 async function reread(b){
+  if (istRe(b)){ try { const r=await fetch("/api/postfach/auslesen/"+encodeURIComponent(b.id),{method:"POST"}); if(!r.ok) throw new Error(); dlg.close(); toast("Rechnung wird neu ausgelesen, das dauert etwa eine Minute."); } catch(e){ toast("Neu auslesen fehlgeschlagen."); } return; }
   if (!sample) { toast("Auslesen ist hier nicht verfügbar."); return; }
   const btn=$("#dRe"); btn.disabled=true; btn.textContent="Liest …";
   try {
@@ -1137,16 +1188,16 @@ function render(){
   { const ex=belege.filter(b=>b.monat===curM && b.exportiert && exportRelevant(b)), rel=belege.filter(b=>b.monat===curM && exportRelevant(b) && b.status!=="lesen"), last=Math.max(0,...ex.map(b=>b.exportiert));
     $("#exInfoTxt").textContent = !rel.length ? "" : !ex.length ? "Dieser Monat wurde noch nicht exportiert." : nNeu ? `Zuletzt exportiert am ${fmtTs(last)}. Seitdem ${nNeu} neue${nNeu===1?"r":""} Beleg${nNeu===1?"":"e"}.` : `Alle Belege exportiert, zuletzt am ${fmtTs(last)}.`;
     $("#exMarkAll").hidden = !rel.some(b=>!b.exportiert); }
-  $("#exTitle").textContent = "Export " + mLabel(curM); renderZiele(); showMailBox(); $("#exDatevBtn").hidden = datevCfg.stapel!=="karte";
+  $("#exTitle").textContent = "Export " + mLabel(curM); renderZiele(); showMailBox(); $("#exDatevBtn").hidden = datevCfg.stapel==="aus" || !datevCfg.stapel; $("#exDatevSub").textContent = datevCfg.stapel==="bank" ? "Rechnungen und Kartenzahlungen (Bar kommt über die Hotelsoftware)" : "Nur Kartenzahlungen (Bar kommt über die Hotelsoftware)";
   const nChk = all.filter(b=>needsCheck(b) && b.status!=="lesen").length, cb=$("#checkBar");
   cb.hidden = !nChk; cb.textContent = nChk===1 ? "1 Beleg ist zu prüfen" : `${nChk} Belege sind zu prüfen`;
-  const items = all.filter(b => filt==="alle" || (filt==="bar"&&ausKasse(b)) || (filt==="karte"&&isBank(b.zahlart)) || (filt==="sonstig"&&!isBank(b.zahlart)&&!ausKasse(b)) || (filt==="pruefen"&&needsCheck(b)) || (filt==="neu"&&isNeu(b))).slice().reverse();
+  const items = all.filter(b => filt==="alle" || (filt==="bar"&&ausKasse(b)) || (filt==="karte"&&isBank(b.zahlart)) || (filt==="sonstig"&&!isBank(b.zahlart)&&!ausKasse(b)) || (filt==="pruefen"&&needsCheck(b)) || (filt==="rechnung"&&istRe(b)) || (filt==="neu"&&isNeu(b))).slice().reverse();
   const list=$("#list"); list.replaceChildren();
   if (!items.length){ const e=document.createElement("div"); e.className="empty";
     e.textContent = all.length ? "Keine Belege für diesen Filter." : priv ? `Keine privaten Belege in ${mLabel(curM)}. Belege mit einer privaten Karte landen automatisch hier.` : `Noch keine Belege für ${mLabel(curM)}. Tippen Sie oben auf „Foto aufnehmen“ oder wählen Sie Bilder und PDFs aus.`; list.append(e); return; }
   for (const b of items){
     const r=document.createElement("button"); r.type="button"; r.className="row"; r.onclick=()=>openDlg(b.id);
-    let th; if (b.bildIds?.length){ th=document.createElement("img"); th.className="thumb"; th.loading="lazy"; th.alt=""; th.onerror=()=>{th.replaceWith(phThumb())}; if (b.thumbData && /^data:image\/jpeg;base64,/.test(b.thumbData)) th.src=b.thumbData; else setImg(th, b.thumbId||b.bildIds[0]); } else th=phThumb();
+    let th; if (b.bildIds?.length){ th=document.createElement("img"); th.className="thumb"; th.loading="lazy"; th.alt=""; th.onerror=()=>{th.replaceWith(phThumb())}; if (b.thumbData && /^data:image\/jpeg;base64,/.test(b.thumbData)) th.src=b.thumbData; else setImg(th, b.thumbId||b.bildIds[0]); } else { th=phThumb(); if (b.originalExt==="pdf") th.textContent="PDF"; }
     const m=document.createElement("div"); m.className="rmain";
     const t=document.createElement("div"); t.className="rtop"; const mer=document.createElement("span"); mer.className="mer"; mer.textContent=b.haendler || (b.status==="lesen"?"Wird ausgelesen …":"Unbekannter Händler");
     const a=document.createElement("span"); a.className="amt"; a.textContent = b.betrag!=null ? fmtE(b.betrag) : "– €"; t.append(mer,a);
@@ -1154,6 +1205,9 @@ function render(){
     const dt=document.createElement("span"); dt.className="mono"; dt.textContent = b.datum ? fmtD(b.datum) : "ohne Datum"; s.append(dt);
     s.append(pill((ZA[b.zahlart]||"Unbekannt") + (b.karteEnd ? " …"+b.karteEnd : ""), b.zahlart||"unbekannt"));
     if (b.buchungsdatum) s.append(pill("gebucht am "+fmtD(b.buchungsdatum),"dig"));
+    if (istRe(b)){ s.append(pill(b.dokumentart==="gutschrift"?"Gutschrift":"Rechnung","dig")); const ds=b.datev?.status;
+      s.append(ds==="gesendet" ? pill("an DATEV ✓ "+(b.datev.am?fmtD(b.datev.am.slice(0,10)):""),"dig") : ds==="bereits" ? pill("schon in DATEV","dig") : ds==="nein" || b.datevNein ? pill("nicht an DATEV","pe") : pill("DATEV wartet","warn")); }
+    else if (b.datevKasse) s.append(pill("an DATEV ✓ "+fmtD(String(b.datevKasse.am||"").slice(0,10)),"dig"));
     if (isNeu(b)) s.append(pill("Neu","neu"));
     else if (b.exportiert && b.nachExportGeaendert) s.append(pill("nach Export geändert","warn"));
     if (cardUnknown(b)) s.append(pill(b.karteEnd ? "Karte unbekannt" : "Karte zuordnen","warn"));
@@ -1184,14 +1238,21 @@ function openDlg(id){
   $("#dTitle").textContent = b.haendler || "Beleg";
   const im=$("#dImgs"); im.replaceChildren(); im.classList.remove("zoom"); $("#dFotoMsg").hidden=true; updFotoBtns(b);
   for (const bid of b.bildIds||[]) addDlgImg(b, bid);
-  if (!(b.bildIds||[]).length){ const d=document.createElement("div"); d.className="imgErr"; d.textContent="Zu diesem Beleg ist kein Bild gespeichert."; im.append(d); }
+  if (!(b.bildIds||[]).length && b.originalId){ if (b.originalExt==="pdf") pdfZeigen(im, b.originalId); else addDlgImg(b, b.originalId); }
+  else if (!(b.bildIds||[]).length){ const d=document.createElement("div"); d.className="imgErr"; d.textContent="Zu diesem Beleg ist kein Bild gespeichert."; im.append(d); }
+  const re=istRe(b); $("#dform").classList.toggle("reMode", re); $("#dAddFoto").parentElement.hidden = re;
+  $("#fDatumLbl").textContent = re ? "Rechnungsdatum" : "Kaufdatum"; $("#fHaendlerLbl").textContent = re ? "Lieferant" : "Händler"; $("#fBnrLbl").textContent = re ? "Rechnungs-Nr." : "Bon-Nr. vom Beleg";
+  $("#fFaellig").value=b.faellig||""; $("#fKonto").value=b.konto||""; $("#fKred").value=b.kreditor||""; $("#fDvNein").checked=!!b.datevNein; $("#fMerk").checked=true;
+  $("#fKonto").placeholder = "sonst " + (kto(aufwandKonto(b.kategorie||"Sonstige Betriebskosten"))||"nach Kategorie");
+  $("#fDvNeinBox").hidden = !re || ["gesendet","bereits"].includes(b.datev?.status);
+  { const dd=$("#dDatev"), t = re ? datevText(b) : b.datevKasse ? `An DATEV (Kasse) gesendet am ${fmtTs(Date.parse(b.datevKasse.am))} an ${b.datevKasse.an}.` : ""; dd.textContent=t; dd.hidden=!t; }
   im.onclick=()=>im.classList.toggle("zoom");
   renderPos(b);
   $("#fDatum").value=b.datum||""; $("#fBetrag").value=fmtN(b.betrag); $("#fHaendler").value=b.haendler||""; fillKat(b.kategorie||b.beschreibung||""); $("#fArt").value=b.artikel||"";
   const m19=(b.mwst||[]).find(m=>m.satz===19), m7=(b.mwst||[]).find(m=>m.satz===7);
   $("#fM19").value=fmtN(m19?.steuer); $("#fM7").value=fmtN(m7?.steuer); $("#fBnr").value=b.belegnummer||""; $("#fQuelle").value=b.quelle||"foto";
   setZ(b.zahlart); $("#fKarte").value=b.karteEnd||""; $("#fEinl").checked = !b.einlageAus; $("#fEinlTxt").textContent = "Lebensmittel und Getränke als Einlage in die Firma" + (b._einlageSum>0 ? ` (${fmtE(b._einlageSum)})` : b.bereich==="privat" ? " (auf diesem Bon keine gefunden)" : ""); setB(b._entnahme ? "gk" : b.bereich); bereichTouched=false; $("#fNeuKarte").value=""; updNeuKarte();
-  const uns = new Set(b.geprueft ? [] : (b.unsicher||[]));
+  const uns = new Set(b.geprueft ? [] : (b.unsicher||[]).map(k=>k==="lieferant"?"haendler":k));
   document.querySelectorAll(".fld[data-k]").forEach(f=>{ const k=f.dataset.k; f.classList.toggle("unsure", uns.has(k) || ((k==="mwst19"||k==="mwst7") && uns.has("mwst"))); });
   $("#fZahl").classList.toggle("unsure", uns.has("zahlart"));
   $(".fld[data-k=karte]").classList.toggle("unsure", cardUnknown(b));
@@ -1202,6 +1263,19 @@ function openDlg(id){
   const del=$("#dDel"); del.classList.remove("armed"); del.textContent="Löschen";
   dlg.showModal();
 }
+function datevText(b){ const d=b.datev||{};
+  if (d.status==="gesendet") return `An DATEV (Rechnungseingang) gesendet am ${fmtTs(Date.parse(d.am))}${d.an?" an "+d.an:""}.`;
+  if (d.status==="bereits") return "Schon in DATEV (bisheriger Ablauf). Die App sendet diese Rechnung nicht noch einmal.";
+  if (d.status==="nein") return "Geht nicht an DATEV: " + (d.info||"Absender ausgeschlossen") + ".";
+  if (b.datevNein) return "Von Hand auf „nicht an DATEV“ gesetzt.";
+  return "DATEV: wartet" + (d.info ? " – " + d.info : "") + (b.mail?.von ? ` · Mail von ${b.mail.von}` : ""); }
+// PDF-Seiten im Beleg-Fenster anzeigen (Rechnungen aus dem Postfach haben kein Foto)
+async function pdfZeigen(box, id){ const w=document.createElement("div"); w.className="imgErr"; w.textContent="PDF wird geladen …"; box.append(w);
+  try { const bl=await getBlob(id); const pdf=await openPdf(new File([bl],"r.pdf",{type:"application/pdf"})); w.remove();
+    for (let i=1;i<=Math.min(pdf.numPages,6);i++){ const c=await renderPage(pdf,i); c.className="pdfpg"; box.append(c); }
+    if (pdf.numPages>6){ const m=document.createElement("div"); m.className="imgErr"; m.textContent=`… ${pdf.numPages-6} weitere Seiten`; box.append(m); }
+    const a=document.createElement("a"); a.href=blobUrl(id); a.target="_blank"; a.rel="noopener"; a.className="btn small ghost"; a.textContent="PDF öffnen"; box.append(a);
+  } catch(e){ w.textContent="PDF konnte nicht angezeigt werden."; } }
 function fillKat(v){ const s=$("#fKat"); s.replaceChildren(); const list=KAT.includes(v)||!v?KAT:[v,...KAT]; if(!v){const o=document.createElement("option");o.value="";o.textContent="Bitte wählen";s.append(o);} for(const k of list){const o=document.createElement("option");o.value=k;o.textContent=k;s.append(o);} s.value=v; }
 let curB="geschaeft", bereichTouched=false;
 function bHint(t){ const h=$("#fGkHint"); if (!h) return; h.textContent=t||""; h.hidden=!t; }
@@ -1249,6 +1323,14 @@ $("#dSave").onclick=async()=>{
     belegnummer:$("#fBnr").value.trim().slice(0,40), quelle:$("#fQuelle").value, mwst:mw, monat: cur.buchungsdatum ? cur.buchungsdatum.slice(0,7) : (datum?datum.slice(0,7):cur.monat), geprueft:true, unsicher:[], status: cur.status==="lesen"?"lesen":"fertig", hinweis:null };
   const savedId=cur.id, moved = datum && datum.slice(0,7)!==curM;
   if (cur.exportiert) upd.nachExportGeaendert = Date.now();
+  if (istRe(cur)){ const nr=$("#fBnr").value.trim().slice(0,40);
+    Object.assign(upd, {rechnungsnr:nr, rechnungsnrNorm:nr.toLowerCase().replace(/[^a-z0-9]/g,"").replace(/^0+/,""), faellig:$("#fFaellig").value||null, konto:$("#fKonto").value.replace(/\D/g,"").slice(0,8)||null,
+      kreditor:$("#fKred").value.replace(/\D/g,"").slice(0,9)||null, datevNein:$("#fDvNein").checked, kontoQuelle: $("#fKonto").value ? "hand" : null});
+    if (cur.datev?.status==="wartet" && !upd.datevNein) upd.datev={...cur.datev, info:"geprüft, wird beim nächsten Lauf gesendet"};
+    // Kontierung je Lieferant merken: die nächste Rechnung kommt schon vorkontiert
+    if ($("#fMerk").checked && upd.haendler && ecol){ const e={name:upd.haendler, konto:upd.konto, kreditor:upd.kreditor, kategorie:upd.kategorie, zahlart:["ueberweisung","lastschrift","ec","kreditkarte"].includes(curZ)?curZ:null};
+      const key=upd.haendler.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]/g,"").slice(0,24), u={}; if (key) u["l_"+key]=e;
+      try { const ref=ecol.doc("lieferanten"); const sn=await ref.get(); if (sn.exists) await ref.update(u); else await ref.set(u); } catch(e){} } }
   try { await col.doc(savedId).update(upd); dlg.close();
     const nx = nextCheck(savedId);
     if (nx){ toast(moved ? "Gespeichert, liegt jetzt in "+mLabel(datum.slice(0,7))+". Nächster Beleg." : "Gespeichert. Nächster Beleg."); setTimeout(()=>openDlg(nx.id), 150); }
@@ -1346,6 +1428,8 @@ function kto(v){ const L=Math.min(8,Math.max(4,Number(datevCfg.kontenlaenge)||4)
 function aufwandKonto(kat, satz){ if (kat==="Privat") return datevCfg.privat; if (datevCfg.weAktiv && WARE.includes(kat)){ if (Number(satz)===7 && datevCfg.we7) return datevCfg.we7; if (Number(satz)===19 && datevCfg.we19) return datevCfg.we19; } return datevCfg.kat[kat] || datevCfg.kat["Nicht zuordenbar"] || datevCfg.kat["Sonstige Betriebskosten"]; }
 function gegenKonto(b){ if (ausKasse(b)) return datevCfg.vkKasse||datevCfg.kasse; if (b._karte?.konto) return b._karte.konto; return b.zahlart==="kreditkarte" ? datevCfg.kredit : datevCfg.bank; }
 const dNum = n => (Math.abs(n)||0).toFixed(2).replace(".",",");
+// DATEV Belegfeld 1: nur Buchstaben, Ziffern und $ & % * + - / , höchstens 36 Zeichen
+const beleg1 = v => String(v||"").replace(/[^A-Za-z0-9$&%*+\-\/]/g,"").slice(0,36);
 const q1252 = v => '"'+String(v??"").replace(/"/g,'""')+'"';
 function datevRows(list){
   const out=[];
@@ -1359,10 +1443,13 @@ function datevRows(list){
       out.push({umsatz:b.betrag, sh: b.betrag>=0 ? "H" : "S", konto: kto(gegenKonto(b)), gegen: kto(datevCfg.privat||KONTEN[datevCfg.skr].privat), bu:"", datum: dd+mm, beleg: b.nr,
         text: ["Privatentnahme", b.haendler].filter(Boolean).join(" ").slice(0,60), b, r:{kat:"Privatentnahme", satz:null, brutto:b.betrag}}); continue; }
     for (const r of splitRows(b)){ if (r.brutto==null) continue;
-      const konto = kto(aufwandKonto(r.kat, r.satz));
+      const konto = kto(b.konto || aufwandKonto(r.kat, r.satz));
       // Konto = Kasse/Bank (Haben = Ausgabe), Gegenkonto = Aufwand mit Vorsteuer-Schlüssel; negative Beträge (Pfand, Rabatt) als Soll
-      out.push({umsatz:r.brutto, sh: r.brutto>=0 ? "H" : "S", konto: kto(gegenKonto(b)), gegen: konto, bu: BU[r.satz]||"", datum: dd+mm, beleg: b.nr,
-        text: [b.haendler, r.kat].filter(Boolean).join(" ").slice(0,60), b, r}); }
+      // Rechnung: Konto = Kreditor (oder Bank/Karte, wenn schon bezahlt), Belegfeld 1 = Rechnungsnummer, Belegfeld 2 = Fälligkeit; Gutschrift umgekehrt
+      const gut = istRe(b) && b.dokumentart==="gutschrift", pos = gut ? r.brutto<0 : r.brutto>=0;
+      out.push({umsatz:r.brutto, sh: pos ? "H" : "S", konto: istRe(b) && !isBank(b.zahlart) ? zahlweg(b).konto : kto(gegenKonto(b)), gegen: konto, bu: BU[r.satz]||"", datum: dd+mm,
+        beleg: istRe(b) ? (beleg1(b.rechnungsnr) || b.nr) : b.nr, beleg2: istRe(b) && b.faellig ? b.faellig.slice(8,10)+b.faellig.slice(5,7)+b.faellig.slice(2,4) : "",
+        text: (istRe(b) ? [b.haendler, b.rechnungsnr] : [b.haendler, r.kat]).filter(Boolean).join(" ").slice(0,60), b, r}); }
   }
   return out;
 }
@@ -1375,7 +1462,7 @@ function datevCsv(list){
   const head = ['"EXTF"',700,21,'"Buchungsstapel"',13,stamp,"",'"RE"','""','""', datevCfg.berater||"", datevCfg.mandant||"", wj, datevCfg.kontenlaenge||4, `${y}${m}01`, `${y}${m}${last}`, q1252("Belege "+mLabel(curM)), '""',1,0,0,'"EUR"',"",'""',"","",q1252(datevCfg.skr==="SKR04"?"04":"03"),"","",'""','""'].join(";");
   const cols = ["Umsatz (ohne Soll/Haben-Kz)","Soll/Haben-Kennzeichen","WKZ Umsatz","Kurs","Basis-Umsatz","WKZ Basis-Umsatz","Konto","Gegenkonto (ohne BU-Schlüssel)","BU-Schlüssel","Belegdatum","Belegfeld 1","Belegfeld 2","Skonto","Buchungstext"];
   const lines=[head, cols.join(";")];
-  for (const r of datevRows(list)) lines.push([dNum(r.umsatz), q1252(r.sh), q1252("EUR"), "", "", '""', r.konto, r.gegen, q1252(r.bu), r.datum, q1252(r.beleg), '""', "", q1252(r.text)].join(";"));
+  for (const r of datevRows(list)) lines.push([dNum(r.umsatz), q1252(r.sh), q1252("EUR"), "", "", '""', r.konto, r.gegen, q1252(r.bu), r.datum, q1252(r.beleg), q1252(r.beleg2||""), "", q1252(r.text)].join(";"));
   return toCp1252(lines.join("\r\n")+"\r\n");
 }
 function positionenXlsx(list){
@@ -1399,7 +1486,7 @@ function positionenXlsx(list){
 const sdlg = $("#sdlg");
 function fillCfgForm(){
   const c=datevCfg; $("#sSkr").value=c.skr; $("#sBerater").value=c.berater||""; $("#sMandant").value=c.mandant||""; $("#sWj").value=c.wjMonat||"01";
-  $("#sKasse").value=c.kasse; $("#sVk").value=c.vkKasse||""; $("#sBank").value=c.bank; $("#sKredit").value=c.kredit; $("#sPrivat").value=c.privat||KONTEN[c.skr].privat; $("#sEinlage").value=c.einlage||KONTEN[c.skr].einlage; $("#sStapel").value=c.stapel==="karte"?"karte":"aus"; $("#sLen").value=String(c.kontenlaenge||"4"); $("#sSplit").value=c.split||"kategorie"; $("#sWe").checked=!!c.weAktiv; $("#sWe7").value=c.we7||""; $("#sWe19").value=c.we19||"";
+  $("#sKasse").value=c.kasse; $("#sVk").value=c.vkKasse||""; $("#sBank").value=c.bank; $("#sKredit").value=c.kredit; $("#sPrivat").value=c.privat||KONTEN[c.skr].privat; $("#sEinlage").value=c.einlage||KONTEN[c.skr].einlage; $("#sStapel").value=["karte","bank"].includes(c.stapel)?c.stapel:"aus"; $("#sKred").value=c.kreditor||""; $("#sLen").value=String(c.kontenlaenge||"4"); $("#sSplit").value=c.split||"kategorie"; $("#sWe").checked=!!c.weAktiv; $("#sWe7").value=c.we7||""; $("#sWe19").value=c.we19||"";
   $("#sMVon").value=c.mailVon||"buchhaltung@hotel-am-chiemsee.de"; $("#sMAn").value=c.mailAn||""; $("#sMCc").value=c.mailCc||""; $("#sMBetr").value=c.mailBetreff||MAIL_BETREFF; $("#sMText").value=c.mailText||MAIL_TEXT;
   const t=$("#sKat"); t.replaceChildren();
   for (const k of KAT){ const f=document.createElement("div"); f.className="fld"; const l=document.createElement("label"); l.textContent=k; const i=document.createElement("input"); i.inputMode="numeric"; i.maxLength=8; i.dataset.kat=k; i.value=c.kat[k]||""; l.htmlFor=i.id="sk_"+KAT.indexOf(k); f.append(l,i); t.append(f); }
@@ -1411,8 +1498,8 @@ $("#sSkr").onchange=e=>{ const d=defaultCfg(e.target.value); datevCfg={...datevC
 $("#sSave").onclick=async()=>{
   const kat={}; document.querySelectorAll("#sKat input").forEach(i=>{ kat[i.dataset.kat]=i.value.replace(/\D/g,""); });
   const c={ skr:$("#sSkr").value, berater:$("#sBerater").value.replace(/\D/g,"").slice(0,7), mandant:$("#sMandant").value.replace(/\D/g,"").slice(0,5), wjMonat:$("#sWj").value,
-    kontenlaenge:$("#sLen").value||"4", split:$("#sSplit").value, weAktiv:$("#sWe").checked, we7:$("#sWe7").value.replace(/\D/g,""), we19:$("#sWe19").value.replace(/\D/g,""), mailVon:$("#sMVon").value.trim().slice(0,120), mailAn:$("#sMAn").value.trim().slice(0,300), mailCc:$("#sMCc").value.trim().slice(0,300), mailBetreff:$("#sMBetr").value.trim().slice(0,150), mailText:$("#sMText").value.slice(0,3000), kasse:$("#sKasse").value.replace(/\D/g,""), vkKasse:$("#sVk").value.replace(/\D/g,""), bank:$("#sBank").value.replace(/\D/g,""), kredit:$("#sKredit").value.replace(/\D/g,""), privat:$("#sPrivat").value.replace(/\D/g,""), einlage:$("#sEinlage").value.replace(/\D/g,""), stapel:$("#sStapel").value, kat };
-  try { if (ecol) await ecol.doc("datev").set(c); datevCfg=cfgFrom(c); sdlg.close(); showMailBox(); toast("Einstellungen gespeichert."); }
+    kontenlaenge:$("#sLen").value||"4", split:$("#sSplit").value, weAktiv:$("#sWe").checked, we7:$("#sWe7").value.replace(/\D/g,""), we19:$("#sWe19").value.replace(/\D/g,""), mailVon:$("#sMVon").value.trim().slice(0,120), mailAn:$("#sMAn").value.trim().slice(0,300), mailCc:$("#sMCc").value.trim().slice(0,300), mailBetreff:$("#sMBetr").value.trim().slice(0,150), mailText:$("#sMText").value.slice(0,3000), kasse:$("#sKasse").value.replace(/\D/g,""), vkKasse:$("#sVk").value.replace(/\D/g,""), bank:$("#sBank").value.replace(/\D/g,""), kredit:$("#sKredit").value.replace(/\D/g,""), privat:$("#sPrivat").value.replace(/\D/g,""), einlage:$("#sEinlage").value.replace(/\D/g,""), stapel:$("#sStapel").value, kreditor:$("#sKred").value.replace(/\D/g,"").slice(0,9), kat };
+  try { if (ecol) await ecol.doc("datev").set(c); datevCfg=cfgFrom(c); sdlg.close(); render(); toast("Einstellungen gespeichert."); }
   catch(e){ const m=$("#sMsg"); m.textContent="Speichern fehlgeschlagen. Bitte erneut versuchen."; m.hidden=false; }
 };
 
@@ -1554,6 +1641,8 @@ function zahlweg(b){
   if (ausKasse(b) || b.bereich==="privat") return {art:"Kasse", konto:kto(datevCfg.vkKasse||datevCfg.kasse), ord:0};
   if (b.zahlart==="kreditkarte") return {art:"Kreditkarte", konto:kto(gegenKonto(b)), ord:2};
   if (b.zahlart==="ec") return {art:"Bank", konto:kto(gegenKonto(b)), ord:1};
+  // Kreditor ist ein Personenkonto (eine Stelle länger als Sachkonten): nicht auffüllen
+  if (istRe(b)) return {art:"Rechnung", konto: String(b.kreditor||datevCfg.kreditor||"").replace(/\D/g,"") || kto(datevCfg.bank), ord:3};
   return {art:"Sonstige Zahlung", konto:"", ord:4};
 }
 const zwLabel = z => z.art==="Kasse" ? `Kasse (Verrechnungskonto ${z.konto})` : z.konto ? `${z.art}${kName(z.konto)?" "+kName(z.konto):""} ${z.konto}` : z.art;
@@ -1568,7 +1657,7 @@ function kontRows(b){
   const g=new Map();
   for (const r of splitRows(b)){ if (r.brutto==null) continue;
     if (r.kat==="Privat"){ const k="P"; const e=g.get(k)||{konto:kto(datevCfg.privat), kat:"private Artikel", satz:null, brutto:0, art: ausKasse(b) ? "Privat aus Kasse" : "Privatentnahme", gegen:zahlweg(b).konto}; e.brutto=r2e(e.brutto+r.brutto); g.set(k,e); continue; }
-    const konto=kto(aufwandKonto(r.kat, r.satz)); const k=konto+"|"+(r.satz??""); const e=g.get(k)||{konto, kat:r.kat, satz:r.satz, brutto:0, art:"Ausgabe", gegen:zahlweg(b).konto}; e.brutto=r2e(e.brutto+r.brutto); g.set(k,e); }
+    const konto=kto(b.konto||aufwandKonto(r.kat, r.satz)); const k=konto+"|"+(r.satz??""); const e=g.get(k)||{konto, kat:r.kat, satz:r.satz, brutto:0, art:"Ausgabe", gegen:zahlweg(b).konto}; e.brutto=r2e(e.brutto+r.brutto); g.set(k,e); }
   return [...g.values()];
 }
 const imKassenbuch = b => (ausKasse(b) && b.bereich!=="privat") || einlBon(b);
@@ -1667,7 +1756,7 @@ function bankPdf(list){
     styles:{fontSize:8.3, cellPadding:1.4}, headStyles:{fillColor:[15,107,90]}, columnStyles:{6:{halign:"right"}}});
   pdfFoot(doc); return doc.output("arraybuffer");
 }
-const stapelList = list => list.filter(b=>isBank(b.zahlart) && b.bereich!=="privat");
+const stapelList = list => list.filter(b=>(isBank(b.zahlart) || (datevCfg.stapel==="bank" && istRe(b))) && b.bereich!=="privat");
 
 function renderZiele(){ const el=$("#zipZiele"); if (!el) return; el.replaceChildren();
   let ls=[]; try { ls=numbered(); } catch(e){}
@@ -1703,8 +1792,9 @@ async function buildPaketTeile(root, list, tag, st, small, ohneBilder){
     if (!ohneBilder) await addImages(k.folder("Belege_Kasse"), kb, st, small); }
   if (bl.length){ const b=root.folder("2_Bank_Karte");
     b.file(`Liste_Bank_Karte_${tag}.pdf`, bankPdf(bl));
-    if (datevCfg.stapel==="karte"){ const sl=stapelList(bl); if (sl.length) b.file(`DATEV_Buchungsstapel_nur_Karten_${tag}.csv`, datevCsv(sl)); }
-    if (!ohneBilder){ const bz=b.folder("Belege_fuer_DATEV_Posteingang"); const zg=new Map(); for (const x of bl){ const k=zielOf(x); if (!zg.has(k)) zg.set(k,[]); zg.get(k).push(x); }
+    if (datevCfg.stapel!=="aus"){ const sl=stapelList(bl); if (sl.length) b.file(datevCfg.stapel==="bank" ? `DATEV_Buchungsstapel_Rechnungen_und_Karten_${tag}.csv` : `DATEV_Buchungsstapel_nur_Karten_${tag}.csv`, datevCsv(sl)); }
+    // Rechnungen aus dem Postfach sind schon in DATEV (bisheriger Ablauf oder Versand durch die App): keine Bilder dafür
+    if (!ohneBilder){ const bz=b.folder("Belege_fuer_DATEV_Posteingang"); const zg=new Map(); for (const x of bl.filter(x=>!istRe(x))){ const k=zielOf(x); if (!zg.has(k)) zg.set(k,[]); zg.get(k).push(x); }
       for (const [k,l] of zg) await addImages(bz.folder(k), l, st, small, true); } }
 }
 async function exportAlleMonate(st){
@@ -1803,8 +1893,9 @@ async function doExport(kind, btn){
     else if (kind==="bankpdf"){ const bl=bankList(list); if(!bl.length){st.textContent="Keine Bank- oder Kartenbelege.";return;} await save(`Liste_Bank_Karte_${tag}.pdf`, bankPdf(bl)); st.textContent+=warnOpen(bl); }
     else if (kind==="kasse"){ if(!bar.length){st.textContent="Keine Barbelege in "+mLabel(curM)+".";return;}
       await save(`Kassenbuch_Bar_${tag}.csv`, csv(kasseRows(bar))); st.textContent+=warnOpen(bar); done.push(["kbExportiert", bar]); }
-    else if (kind==="datev"){ const sl=stapelList(list); if (!sl.length){ st.textContent="Keine Kartenzahlungen in "+mLabel(curM)+"."; return; }
-      await save(`EXTF_Buchungsstapel_Karten_${tag}.csv`, datevCsv(sl)); done.push(["exportiert", sl]); st.textContent += (datevCfg.berater&&datevCfg.mandant ? "" : " Hinweis: Berater- und Mandantennummer fehlen noch (DATEV-Einstellungen).") + warnOpen(sl); }
+    else if (kind==="datev"){ const sl=stapelList(list); if (!sl.length){ st.textContent=(datevCfg.stapel==="bank"?"Keine Rechnungen oder Kartenzahlungen in ":"Keine Kartenzahlungen in ")+mLabel(curM)+"."; return; }
+      await save(datevCfg.stapel==="bank" ? `EXTF_Buchungsstapel_Rechnungen_Karten_${tag}.csv` : `EXTF_Buchungsstapel_Karten_${tag}.csv`, datevCsv(sl));
+      if (datevCfg.stapel==="bank" && sl.some(b=>istRe(b) && !isBank(b.zahlart)) && !datevCfg.kreditor) st.textContent += " Hinweis: Kein Kreditorenkonto eingetragen, Rechnungen stehen gegen das Bankkonto (DATEV-Einstellungen)."; done.push(["exportiert", sl]); st.textContent += (datevCfg.berater&&datevCfg.mandant ? "" : " Hinweis: Berater- und Mandantennummer fehlen noch (DATEV-Einstellungen).") + warnOpen(sl); }
     else if (kind==="positionen"){ if(!kb.length){st.textContent="Keine Bar-Bewegungen.";return;} await save(`Einzelartikel_Kassenbuch_${tag}.xlsx`, positionenXlsx(kb)); }
     else if (kind==="bilderpdf"){ await save(`Bonbilder_${tag}.pdf`, await buildPdf(list, st, "bilder")); }
     else if (kind==="zip" || kind.startsWith("zip:")){ if (!window.JSZip) throw new Error("ZIP-Modul nicht geladen");
@@ -1886,7 +1977,7 @@ render();
   col = db.collection("belege");
   const timer=setTimeout(()=>{ if (firstLoad) { const l=$("#loading"); if (l) l.textContent="Die Belege sind gerade nicht erreichbar. Bitte Verbindung prüfen."; } },10000);
   ecol = db.collection("einstellungen");
-  ecol.doc("datev").onSnapshot(d=>{ if (d.exists) datevCfg = cfgFrom(d.data()); }, ()=>{});
+  ecol.doc("datev").onSnapshot(d=>{ if (d.exists){ datevCfg = cfgFrom(d.data()); render(); } }, ()=>{});
   kcol = db.collection("karten");
   kcol.onSnapshot(snap=>{ karten = snap.docs.filter(d=>d.exists).map(d=>({id:d.id, ...d.data()})).filter(c=>/^\d{4}$/.test(c.endziffern||"")); derive(); render(); if (kdlg.open) renderKarten(); }, ()=>{});
   col.onSnapshot(snap=>{
@@ -2037,12 +2128,69 @@ async function dvLaden(){ const r=await fetch("/api/kassenbuch/datev"); dvDaten=
   $("#dvInfo").textContent += " " + dvAufteilung($("#dvAb").value);
   dvSicht(); }
 // Warum gehen nicht alle Belege an DATEV Kasse? Aufschlüsselung aller Belege in der App
-function dvAufteilung(ab){ const n={vor:0, ohneDatum:0, kasse:0, pruefen:0, karte:0, privat:0, sonst:0};
+function dvAufteilung(ab){ const n={vor:0, ohneDatum:0, kasse:0, pruefen:0, karte:0, privat:0, sonst:0, re:0};
   for (const b of belege){ if (!b.datum){ n.ohneDatum++; continue; } if (ab && b.datum<ab){ n.vor++; continue; }
+    if (istRe(b)){ n.re++; continue; }
     if (imKassenbuch(b)){ if (needsCheck(b)) n.pruefen++; else n.kasse++; } else if (b.bereich==="privat" || b._entnahme && !ausKasse(b)) n.privat++; else if (isBank(b.zahlart)) n.karte++; else n.sonst++; }
   return `Von ${belege.length} Belegen in der App: ${n.kasse} Kasse und geprüft (gehen an DATEV Kasse)` + (n.pruefen?`, ${n.pruefen} Kasse, aber noch zu prüfen (gehen nach dem Prüfen raus)`:"") + (n.karte?`, ${n.karte} EC- oder Kreditkarte (gehören nicht zur Kasse)`:"") +
-    (n.privat?`, ${n.privat} privat`:"") + (n.sonst?`, ${n.sonst} sonstige oder unbekannte Zahlart`:"") + (n.vor?`, ${n.vor} vor dem Startdatum`:"") + (n.ohneDatum?`, ${n.ohneDatum} ohne Datum`:"") + "."; }
+    (n.privat?`, ${n.privat} privat`:"") + (n.re?`, ${n.re} Rechnungen aus dem Postfach (eigener Weg: Rechnungseingang)`:"") + (n.sonst?`, ${n.sonst} sonstige oder unbekannte Zahlart`:"") + (n.vor?`, ${n.vor} vor dem Startdatum`:"") + (n.ohneDatum?`, ${n.ohneDatum} ohne Datum`:"") + "."; }
 $("#btnDvUp").onclick=async()=>{ dvMsg(""); dvdlg.showModal(); try { await dvLaden(); } catch(e){ dvMsg("Konnte nicht geladen werden: "+(e?.message||e)); } };
+
+/* ---------- Rechnungen aus dem Postfach ---------- */
+const pfdlg=$("#pfdlg"); let pfInfo=null;
+const pfMsg=(t)=>{ const m=$("#pfMsg"); m.textContent=t||""; m.hidden=!t; };
+const lokal = iso => { if (!iso) return ""; const d=new Date(iso); const z=n=>String(n).padStart(2,"0"); return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}`; };
+async function pfLaden(){ const r=await fetch("/api/postfach/info"); const j=await r.json(); if(!r.ok) throw new Error(j.error||r.status); pfInfo=j;
+  $("#pfMailbox").value=j.mailbox||""; $("#pfOrdner").value=j.ordner||""; $("#pfAb").value=j.import_ab||""; $("#pfModus").value=j.modus||"auto"; $("#pfDatev").value=j.datev_email||""; $("#pfSendenAb").value=lokal(j.senden_ab); $("#pfAus").value=j.ausschluss||"";
+  const st=[]; if (!j.graph) st.push("Der Microsoft-Zugang der App ist noch nicht eingerichtet (Netlify-Variablen MS_CLIENT_ID und MS_CLIENT_SECRET).");
+  st.push(j.verbunden ? `Verbunden als ${j.konto}${j.mailbox&&j.mailbox!==j.konto?", liest "+j.mailbox:""}.` : "Noch nicht mit Microsoft verbunden.");
+  if (j.fehler) st.push("Problem: "+j.fehler); if (j.laeuft) st.push("Abruf läuft gerade …"); else if (j.zuletzt) st.push(`Letzter Abruf ${fmtTs(Date.parse(j.zuletzt))}: ${j.letzter_status||""}`);
+  if (j.senden_ab && !j.mail) st.push("Hinweis: Der E-Mail-Versand (Brevo) ist noch nicht eingerichtet, Rechnungen warten so lange.");
+  $("#pfStatus").textContent=st.join(" "); $("#pfVerb").textContent = j.verbunden ? "Neu verbinden" : "Mit Microsoft verbinden"; $("#pfTrennen").hidden=!j.verbunden; $("#pfJetzt").hidden=!j.verbunden;
+  for (const id of ["#pfSave","#pfVerb","#pfTrennen"]) $(id).disabled=!j.darfAendern; if (!j.darfAendern) pfMsg("Nur der Inhaber kann diese Einstellungen ändern."); }
+async function pfSpeichern(){ const sa=$("#pfSendenAb").value;
+  const body={mailbox:$("#pfMailbox").value.trim(), ordner:$("#pfOrdner").value, import_ab:$("#pfAb").value, modus:$("#pfModus").value, datev_email:$("#pfDatev").value.trim(), senden_ab: sa ? new Date(sa).toISOString() : null, ausschluss:$("#pfAus").value};
+  const r=await fetch("/api/postfach/einstellungen",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)}); const j=await r.json(); if(!r.ok) throw new Error(j.error||r.status); }
+$("#btnPf").onclick=async()=>{ pfMsg(""); pfdlg.showModal(); try { await pfLaden(); } catch(e){ pfMsg("Konnte nicht geladen werden: "+(e?.message||e)); } };
+$("#pfClose").onclick=()=>pfdlg.close();
+$("#pfSave").onclick=async()=>{ try { await pfSpeichern(); pfdlg.close(); toast("Gespeichert."); } catch(e){ pfMsg(e?.message||String(e)); } };
+$("#pfVerb").onclick=async()=>{ try { if (!$("#pfMailbox").value.trim()) throw new Error("Bitte zuerst die Adresse des Postfachs eintragen.");
+    await pfSpeichern(); const r=await fetch("/api/postfach/verbinden",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({mailbox:$("#pfMailbox").value.trim()})}); const j=await r.json(); if(!r.ok) throw new Error(j.error||r.status);
+    if (!/^https:\/\/login\.microsoftonline\.com\//.test(j.url)) throw new Error("Ungültige Anmeldeadresse."); location.href=j.url; } catch(e){ pfMsg(e?.message||String(e)); } };
+$("#pfTrennen").onclick=async()=>{ const b=$("#pfTrennen"); if (!b.classList.contains("armed")){ b.classList.add("armed"); b.textContent="Wirklich trennen?"; return; } b.classList.remove("armed"); b.textContent="Trennen";
+  try { const r=await fetch("/api/postfach/trennen",{method:"POST"}); if(!r.ok) throw new Error((await r.json()).error); await pfLaden(); pfMsg("Getrennt. Die App liest das Postfach nicht mehr."); } catch(e){ pfMsg(e?.message||String(e)); } };
+$("#pfJetzt").onclick=async()=>{ try { await pfSpeichern(); const r=await fetch("/api/postfach/abrufen",{method:"POST"}); const j=await r.json(); if(!r.ok) throw new Error(j.error||r.status);
+    pfMsg("Abruf läuft im Hintergrund. Neue Rechnungen erscheinen in den nächsten Minuten in der Liste (Filter „Rechnungen“). Den Stand siehst du, wenn du dieses Fenster neu öffnest."); } catch(e){ pfMsg(e?.message||String(e)); } };
+// Rückkehr von der Microsoft-Anmeldung
+{ const q=new URLSearchParams(location.search).get("postfach"); if (q){ history.replaceState(null,"",location.pathname);
+  const T={ok:"Postfach verbunden. Die App holt die Rechnungen jetzt stündlich.", abgelehnt:"Die Anmeldung bei Microsoft wurde abgebrochen.", keinzugriff:"Verbunden, aber kein Zugriff auf das Postfach. Bitte Adresse und Freigabe prüfen.", ungueltig:"Die Anmeldung ist abgelaufen. Bitte nochmal verbinden.", anmelden:"Bitte zuerst in der App anmelden und dann nochmal verbinden."};
+  setTimeout(()=>{ toast(T[q]||"Verbinden fehlgeschlagen. Bitte nochmal versuchen."); $("#btnPf").click(); if (q==="ok") fetch("/api/postfach/abrufen",{method:"POST"}).catch(()=>{}); }, 800); } }
+
+/* ---------- Versand-Protokoll ---------- */
+const prdlg=$("#prdlg"); let prDaten=[];
+const prArtTxt = a => a==="kasse" ? "Kasse" : a==="rechnung" ? "Rechnungseingang" : a;
+async function prLaden(){ const q=new URLSearchParams({von:$("#prVon").value, bis:$("#prBis").value, art:$("#prArt").value}); $("#prSum").textContent="Wird geladen …";
+  const r=await fetch("/api/postfach/protokoll?"+q); const j=await r.json(); if(!r.ok) throw new Error(j.error||r.status); prDaten=j.eintraege||[];
+  const tb=$("#prBody"); tb.replaceChildren();
+  for (const e of prDaten){ const tr=document.createElement("tr"); const td=(t,c)=>{ const x=document.createElement("td"); x.textContent=t; if(c) x.className=c; tr.append(x); return x; };
+    td(fmtTs(Date.parse(e.created_at))); const b=td(`${e.belegdatum?fmtD(e.belegdatum)+" ":""}${e.name||""}`.trim()||e.datei||"-"); if (e.beleg_id && belege.some(x=>x.id===e.beleg_id)){ b.style.cursor="pointer"; b.style.textDecoration="underline"; b.onclick=()=>{ prdlg.close(); openDlg(e.beleg_id); }; }
+    td(prArtTxt(e.art)); td(e.betrag!=null?fmtE(e.betrag):"", "r"); td((e.ok?"✓ gesendet an ":"✗ fehlgeschlagen: ")+(e.ok?e.an:(e.info||"")+" ("+e.an+")")); tb.append(tr); }
+  const ok=prDaten.filter(e=>e.ok).length; $("#prSum").textContent = prDaten.length ? `${prDaten.length} Einträge: ${ok} gesendet, ${prDaten.length-ok} fehlgeschlagen.` : "Keine Einträge in diesem Zeitraum."; }
+const prName = ext => `DATEV_Versandprotokoll_${$("#prVon").value||"Beginn"}_bis_${$("#prBis").value||"heute"}.${ext}`;
+$("#btnPr").onclick=async()=>{ const h=new Date(), z=n=>String(n).padStart(2,"0"); if (!$("#prVon").value){ $("#prVon").value=`${h.getFullYear()}-${z(h.getMonth()+1)}-01`; $("#prBis").value=`${h.getFullYear()}-${z(h.getMonth()+1)}-${z(h.getDate())}`; }
+  prdlg.showModal(); try { await prLaden(); } catch(e){ $("#prSum").textContent="Konnte nicht geladen werden: "+(e?.message||e); } };
+$("#prClose").onclick=()=>prdlg.close();
+$("#prLaden").onclick=()=>prLaden().catch(e=>{ $("#prSum").textContent="Fehler: "+(e?.message||e); });
+$("#prCsv").onclick=async()=>{ const rows=[["Gesendet am","Uhrzeit","Art","Belegdatum","Lieferant/Händler","Betrag","Datei","Empfänger","Ergebnis","Hinweis","Beleg-ID"]];
+  for (const e of prDaten){ const d=new Date(e.created_at); rows.push([d.toLocaleDateString("de-DE"), d.toLocaleTimeString("de-DE"), prArtTxt(e.art), e.belegdatum?fmtD(e.belegdatum):"", e.name||"", csvZahl(e.betrag??""), e.datei||"", e.an, e.ok?"gesendet":"fehlgeschlagen", e.info||"", e.beleg_id||""]); }
+  await save(prName("csv"), csv(rows)); $("#prSum").textContent+=" CSV bereitgestellt."; };
+$("#prPdf").onclick=async()=>{ try { if (!window.jspdf) throw new Error("PDF-Modul nicht geladen"); const {jsPDF}=window.jspdf; const doc=new jsPDF({unit:"mm",format:"a4",orientation:"landscape"});
+  doc.setFont("helvetica","bold"); doc.setFontSize(15); doc.text("Versand-Protokoll DATEV", 14, 16); doc.setFont("helvetica","normal"); doc.setFontSize(10);
+  doc.text(`Zeitraum: ${$("#prVon").value?fmtD($("#prVon").value):"Beginn"} bis ${$("#prBis").value?fmtD($("#prBis").value):"heute"} · ${$("#prArt").selectedOptions[0].textContent} · erstellt ${new Date().toLocaleString("de-DE")} · ${$("#prSum").textContent}`, 14, 23);
+  doc.autoTable({startY:28, head:[["Gesendet","Art","Belegdatum","Lieferant/Händler","Betrag","Datei","Empfänger","Ergebnis"]],
+    body:prDaten.map(e=>[new Date(e.created_at).toLocaleString("de-DE"), prArtTxt(e.art), e.belegdatum?fmtD(e.belegdatum):"", e.name||"", e.betrag!=null?fmtE(e.betrag):"", e.datei||"", e.an, e.ok?"gesendet":"fehlgeschlagen: "+(e.info||"")]),
+    styles:{fontSize:8, cellPadding:1.4}, headStyles:{fillColor:[15,107,90]}, columnStyles:{4:{halign:"right"}}});
+  await save(prName("pdf"), doc.output("arraybuffer")); $("#prSum").textContent+=" PDF bereitgestellt."; } catch(e){ $("#prSum").textContent="PDF fehlgeschlagen: "+(e?.message||e); } };
 $("#dvClose").onclick=()=>dvdlg.close();
 async function dvSpeichern(){ const r=await fetch("/api/kassenbuch/datev",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:$("#dvEmail").value.trim(), modus:$("#dvModus").value, stunde:+$("#dvStunde").value, wochentag:+$("#dvTag").value, monatstag:+$("#dvMTag").value, ab_datum:$("#dvAb").value})});
   const j=await r.json(); if(!r.ok) throw new Error(j.error||r.status); if ($("#dvEmail").value.trim() && !j.email) throw new Error("Die Adresse ist ungültig."); return j; }

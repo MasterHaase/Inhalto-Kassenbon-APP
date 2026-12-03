@@ -5,6 +5,7 @@ import { PDFDocument } from "pdf-lib";
 import { dbx } from "./db.mts";
 import { holen } from "./speicher.mts";
 import { mailReady, sendeMail, protokoll } from "./mail.mts";
+import { versandLog } from "./rechnungen.mts";
 
 const partKey = (id: string, n: number) => (n === 0 ? id : `${id}/p${n}`);
 const MAX_MAIL = 15_000_000, MAX_ANH = 10;
@@ -64,20 +65,28 @@ export async function datevSenden(tenant: string, budgetMs = 18000) {
   let gesendet = 0, fehlend = 0, i = 0, fehler = "";
   const fehlendListe: string[] = [];
   while (i < docs.length && Date.now() - t0 < budgetMs) {
-    const anh: { name: string; data: Uint8Array; id: string }[] = []; let groesse = 0;
+    const anh: { name: string; data: Uint8Array; id: string; d?: any }[] = []; let groesse = 0;
     while (i < docs.length && anh.length < MAX_ANH && Date.now() - t0 < budgetMs) {
       const d = docs[i]; const f = await belegDatei(d.data || {}, tenant);
       if (!f) { fehlend++; if (fehlendListe.length < 5) fehlendListe.push(`${d.data?.datum || ""} ${d.data?.haendler || ""}`.trim()); i++; continue; }
       if (anh.length && groesse + f.data.length > MAX_MAIL) break;
-      anh.push({ ...f, id: d.id }); groesse += f.data.length; i++;
+      anh.push({ ...f, id: d.id, d: d.data }); groesse += f.data.length; i++;
     }
     if (!anh.length) continue;
     try {
       await sendeMail({ to: [cfg.email], subject: `Kasse: ${anh.length} Beleg${anh.length === 1 ? "" : "e"}`, text: "Belege aus der Inhalto Kassenbon-App (Kasse).", anhang: anh.map(a => ({ name: a.name, data: a.data })) });
-      for (const a of anh) await db.sql`INSERT INTO datev_gesendet (tenant_id, beleg_id, email, datei) VALUES (${tenant}, ${a.id}, ${cfg.email}, ${a.name}) ON CONFLICT DO NOTHING`;
+      const am = new Date().toISOString();
+      for (const a of anh) {
+        await db.sql`INSERT INTO datev_gesendet (tenant_id, beleg_id, email, datei) VALUES (${tenant}, ${a.id}, ${cfg.email}, ${a.name}) ON CONFLICT DO NOTHING`;
+        await db.sql`UPDATE docs SET data = data || ${JSON.stringify({ datevKasse: { am, an: cfg.email, datei: a.name } })}::jsonb, version = version + 1, seq = nextval('doc_seq'), updated_at = NOW()
+          WHERE tenant_id = ${tenant} AND col = 'belege' AND id = ${a.id} AND NOT deleted`;
+        await versandLog(tenant, { beleg_id: a.id, art: "kasse", an: cfg.email, datei: a.name, ok: true, info: "gesendet", belegdatum: a.d?.datum, name: a.d?.haendler, betrag: a.d?.betrag });
+      }
       await protokoll(tenant, null, "datev", cfg.email, true, `${anh.length} Belege`);
       gesendet += anh.length;
-    } catch (e: any) { fehler = e?.message || "Senden fehlgeschlagen"; await protokoll(tenant, null, "datev", cfg.email, false, fehler); break; }
+    } catch (e: any) { fehler = e?.message || "Senden fehlgeschlagen"; await protokoll(tenant, null, "datev", cfg.email, false, fehler);
+      for (const a of anh) await versandLog(tenant, { beleg_id: a.id, art: "kasse", an: cfg.email, datei: a.name, ok: false, info: fehler, belegdatum: a.d?.datum, name: a.d?.haendler, betrag: a.d?.betrag }).catch(() => {});
+      break; }
   }
   const offen = fehler ? docs.length - gesendet - fehlend : docs.length - i;
   const status = fehler ? `Fehler: ${fehler}` : `${gesendet} gesendet${fehlend ? `, ${fehlend} ohne Bild` : ""}${offen ? `, ${offen} folgen` : ""}`;
