@@ -527,11 +527,13 @@ Erwartete Antwort: HTTP 2xx. Beim Test ist "test": true und "buchungen" leer.</p
       <p class="hint">Die Adresse findest du in DATEV Unternehmen online unter Belege → Belege hochladen → per E-Mail (Belegtyp Kasse).</p>
       <div class="form">
         <div class="fld" style="grid-column:1/-1"><label for="dvEmail">DATEV-Upload-Adresse Kasse</label><input id="dvEmail" type="email" placeholder="…@uploadmail.datev.de"></div>
-        <div class="fld"><label for="dvModus">Senden</label><select id="dvModus"><option value="aus">Aus</option><option value="taeglich">Täglich automatisch</option><option value="manuell">Nur von Hand</option></select></div>
+        <div class="fld"><label for="dvModus">Senden</label><select id="dvModus"><option value="aus">Aus</option><option value="taeglich">Täglich automatisch</option><option value="woechentlich">Wöchentlich automatisch</option><option value="monatlich">Monatlich automatisch</option><option value="manuell">Nur von Hand</option></select></div>
+        <div class="fld" id="dvTagBox"><label for="dvTag">Wochentag</label><select id="dvTag"><option value="1">Montag</option><option value="2">Dienstag</option><option value="3">Mittwoch</option><option value="4">Donnerstag</option><option value="5">Freitag</option><option value="6">Samstag</option><option value="7">Sonntag</option></select></div>
+        <div class="fld" id="dvMTagBox"><label for="dvMTag">Tag im Monat</label><select id="dvMTag"></select></div>
         <div class="fld" id="dvStundeBox"><label for="dvStunde">Uhrzeit</label><select id="dvStunde"></select></div>
         <div class="fld"><label for="dvAb">Belege ab Datum</label><input id="dvAb" type="date"></div>
       </div>
-      <p class="hint">„Belege ab Datum“: Ältere Bons, die du schon selbst bei DATEV hochgeladen hast, werden so nicht doppelt geschickt.</p>
+      <p class="hint">Automatisch geht jeweils alles raus, was seit dem letzten Mal neu und geprüft ist. Monatlich am 1. heißt also: der ganze Vormonat. „Belege ab Datum“: Ältere Bons, die du schon selbst bei DATEV hochgeladen hast, werden so nicht doppelt geschickt.</p>
       <p class="hint" id="dvInfo"></p>
       <p class="hint" id="dvMsg" hidden></p>
     </div>
@@ -2023,24 +2025,26 @@ $("#kaListe").onclick=async e=>{ if (e.target.closest("select")) return; const b
 const dvdlg=$("#dvdlg"); let dvDaten=null;
 $("#dvStunde").innerHTML=Array.from({length:24},(_,h)=>`<option value="${h}">${String(h).padStart(2,"0")}:00 Uhr</option>`).join("");
 const dvMsg=t=>{ const m=$("#dvMsg"); m.textContent=t; m.hidden=!t; };
-const dvSicht=()=>{ $("#dvStundeBox").hidden=$("#dvModus").value!=="taeglich"; $("#dvJetzt").hidden=$("#dvModus").value==="aus"; };
+$("#dvMTag").innerHTML=Array.from({length:28},(_,i)=>`<option value="${i+1}">am ${i+1}.${i===0?" (für den Vormonat)":""}</option>`).join("");
+const dvAuto=()=>["taeglich","woechentlich","monatlich"].includes($("#dvModus").value);
+const dvSicht=()=>{ const m=$("#dvModus").value; $("#dvStundeBox").hidden=!dvAuto(); $("#dvTagBox").hidden=m!=="woechentlich"; $("#dvMTagBox").hidden=m!=="monatlich"; $("#dvJetzt").hidden=m==="aus"; };
 $("#dvModus").onchange=dvSicht;
 async function dvLaden(){ const r=await fetch("/api/kassenbuch/datev"); dvDaten=await r.json(); if(!r.ok) throw new Error(dvDaten.error||r.status);
-  const c=dvDaten.einstellung||{}; $("#dvEmail").value=c.email||""; $("#dvModus").value=c.modus||"aus"; $("#dvStunde").value=String(c.stunde??21);
+  const c=dvDaten.einstellung||{}; $("#dvEmail").value=c.email||""; $("#dvModus").value=c.modus||"aus"; $("#dvStunde").value=String(c.stunde??21); $("#dvTag").value=String(c.wochentag||1); $("#dvMTag").value=String(c.monatstag||1);
   $("#dvAb").value=c.ab_datum||new Date().toISOString().slice(0,8)+"01";
-  for (const id of ["dvEmail","dvModus","dvStunde","dvAb","dvSave"]) $("#"+id).disabled=!dvDaten.darfAendern;
+  for (const id of ["dvEmail","dvModus","dvStunde","dvTag","dvMTag","dvAb","dvSave"]) $("#"+id).disabled=!dvDaten.darfAendern;
   $("#dvInfo").textContent=(dvDaten.gesendet?`Bisher ${dvDaten.gesendet} Belege an DATEV gesendet. `:"")+(c.letzter_status?`Zuletzt: ${c.letzter_status}. `:"")+(dvDaten.mail?"":"Hinweis: Der E-Mail-Versand (Brevo) ist noch nicht eingerichtet, vorher geht nichts raus.");
   dvSicht(); }
 $("#btnDvUp").onclick=async()=>{ dvMsg(""); dvdlg.showModal(); try { await dvLaden(); } catch(e){ dvMsg("Konnte nicht geladen werden: "+(e?.message||e)); } };
 $("#dvClose").onclick=()=>dvdlg.close();
-async function dvSpeichern(){ const r=await fetch("/api/kassenbuch/datev",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:$("#dvEmail").value.trim(), modus:$("#dvModus").value, stunde:+$("#dvStunde").value, ab_datum:$("#dvAb").value})});
+async function dvSpeichern(){ const r=await fetch("/api/kassenbuch/datev",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:$("#dvEmail").value.trim(), modus:$("#dvModus").value, stunde:+$("#dvStunde").value, wochentag:+$("#dvTag").value, monatstag:+$("#dvMTag").value, ab_datum:$("#dvAb").value})});
   const j=await r.json(); if(!r.ok) throw new Error(j.error||r.status); if ($("#dvEmail").value.trim() && !j.email) throw new Error("Die Adresse ist ungültig."); return j; }
 // Kassenbuch-Stand aller Monate ab Datum hochladen (Grundlage für den Versand)
 async function dvStandAb(ab){ const ms=[...new Set(belege.map(b=>b.monat).filter(m=>m && m>=String(ab).slice(0,7)))].sort().slice(-24); const save0=curM, monate={};
   try { for (const m of ms){ curM=m; monate[m]=kaBuchungen(true); } } finally { curM=save0; }
   if (!ms.length) return; const r=await fetch("/api/kassenbuch/stand",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({monate})}); if (!r.ok) throw new Error("Stand "+r.status); kaStandNoetig=true; }
 $("#dvSave").onclick=async()=>{ const b=$("#dvSave"); b.disabled=true;
-  try { const j=await dvSpeichern(); if (j.modus!=="aus") await dvStandAb(j.ab_datum); dvdlg.close(); toast(j.modus==="taeglich"?`Gespeichert: Belegbilder täglich um ${j.stunde} Uhr an DATEV.`:j.modus==="manuell"?"Gespeichert: Belegbilder nur von Hand an DATEV.":"Gespeichert: Versand an DATEV ist aus."); }
+  try { const j=await dvSpeichern(); if (j.modus!=="aus") await dvStandAb(j.ab_datum); dvdlg.close(); const tage=["","Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag","Sonntag"]; toast(j.modus==="taeglich"?`Gespeichert: Belegbilder täglich um ${j.stunde} Uhr an DATEV.`:j.modus==="woechentlich"?`Gespeichert: Belegbilder jeden ${tage[j.wochentag]} um ${j.stunde} Uhr an DATEV.`:j.modus==="monatlich"?`Gespeichert: Belegbilder monatlich am ${j.monatstag}. um ${j.stunde} Uhr an DATEV.`:j.modus==="manuell"?"Gespeichert: Belegbilder nur von Hand an DATEV.":"Gespeichert: Versand an DATEV ist aus."); }
   catch(e){ dvMsg("Nicht gespeichert: "+(e?.message||e)); } finally { b.disabled=!dvDaten?.darfAendern; } };
 $("#dvJetzt").onclick=async()=>{ const b=$("#dvJetzt"); b.disabled=true; dvMsg("Wird vorbereitet …"); let summe=0, fehlend=0, liste=[];
   try { if (dvDaten?.darfAendern) await dvSpeichern(); await dvStandAb($("#dvAb").value);
