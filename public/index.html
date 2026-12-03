@@ -230,7 +230,7 @@ dialog::backdrop{background:rgba(10,20,16,.55)}
 .busy .bxok{margin-top:14px;width:100%}
 .zre{display:none} .reMode .zre{display:block} .reMode [data-k=bereich],.reMode [data-z=privatkarte],.reMode #fNeuKarteBox{display:none!important} .reOnly{display:none} .reMode .reOnly{display:flex} .reMode label.reOnly{display:flex;gap:8px;align-items:center}
 .pdfpg{display:block;max-width:100%;height:auto;margin:0 auto 8px;background:#fff;border-radius:6px}
-.prtab{width:100%;border-collapse:collapse;font-size:13px} .prtab th,.prtab td{padding:6px 4px;border-bottom:1px solid var(--line,#ddd);text-align:left;vertical-align:top} .prtab td.r{text-align:right;white-space:nowrap} .prwrap{max-height:50vh;overflow:auto}
+.prtab{width:100%;border-collapse:collapse;font-size:13px} .prtab th,.prtab td{padding:6px 4px;border-bottom:1px solid var(--line,#ddd);text-align:left;vertical-align:top} .prtab td.r{text-align:right;white-space:nowrap} .prwrap{max-height:50vh;overflow:auto;flex-shrink:0} .prtab th.r{text-align:right}
 </style>
 
 <div class="wrap">
@@ -355,7 +355,7 @@ dialog::backdrop{background:rgba(10,20,16,.55)}
     <div class="exnew" id="exMailBox" hidden><button class="btn primary" type="button" id="exSend" hidden>Jetzt per E-Mail senden</button><button class="btn" type="button" id="exMail">E-Mail-Entwurf für Outlook (.eml)</button><label><input type="checkbox" id="exMailImgs" checked> Belegbilder mitschicken (verkleinert)</label><span class="hint" id="exMailTxt" style="margin:0;flex-basis:100%"></span></div>
     <p class="exinfo" id="exInfo"><span id="exInfoTxt"></span><button class="btn small ghost" type="button" id="exMarkAll">Alle als exportiert markieren</button></p>
     <button class="btn small" type="button" id="btnDatev">DATEV-Einstellungen (Kontenrahmen, Konten, Berater-Nr.)</button> <button class="btn small" type="button" id="btnKbApi">Kassenbuch-Schnittstelle (API)</button> <button class="btn small" type="button" id="btnDvUp">Belegbilder Kasse an DATEV</button> <button class="btn small" type="button" id="btnPf">Rechnungen aus dem Postfach</button> <button class="btn small" type="button" id="btnPr">Versand-Protokoll</button>
-    <button class="btn small ghost" type="button" id="btnBildPruef">Bilder prüfen</button> <button class="btn small ghost" type="button" id="btnBildZu">Alte Bilder zuordnen</button><pre class="hint" id="bildPruef" hidden style="white-space:pre-wrap;user-select:all"></pre>
+    <button class="btn small ghost" type="button" id="btnBildPruef">Bilder prüfen</button> <button class="btn small ghost" type="button" id="btnBildZu">Alte Bilder zuordnen</button> <button class="btn small ghost" type="button" id="btnNtSam">Alte Bar-Bons nachtragen</button><pre class="hint" id="bildPruef" hidden style="white-space:pre-wrap;user-select:all"></pre>
     <p class="notice">Hinweis: Diese App bereitet Belege für DATEV vor. Sie ist selbst kein GoBD-konformes Kassenbuch. Das Kassenbuch wird in der Hotelsoftware geführt. Belegnummern werden beim Export je Monat nach Datum vergeben. Nachgereichte Belege bekommen danach die nächste freie Nummer, bereits exportierte behalten ihre.</p>
   </section>
 </div>
@@ -590,6 +590,24 @@ Erwartete Antwort: HTTP 2xx. Beim Test ist "test": true und "buchungen" leer.</p
       <div class="prwrap"><table class="prtab"><thead><tr><th>Gesendet</th><th>Beleg</th><th>Art</th><th class="r">Betrag</th><th>Ergebnis</th></tr></thead><tbody id="prBody"></tbody></table></div>
     </div>
     <div class="dfoot"><button class="btn ghost" type="button" id="prCsv">Als CSV</button><button class="btn ghost" type="button" id="prPdf">Als PDF</button><span class="sp"></span><button class="btn primary" type="button" id="prLaden">Anzeigen</button></div>
+  </div>
+</dialog>
+<dialog id="ntdlg">
+  <div class="dlg">
+    <div class="dhead"><h3>Alte Bar-Bons nachtragen</h3><button class="iconbtn" type="button" id="ntClose" aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="dbody">
+      <p class="hint">Für Bar-Bons, die noch nicht im Kassenbuch stehen, das Kassenbuch aber schon weiter geschrieben ist. Die Bons aus dem Zeitraum werden im Buchungsmonat als Nachtrag gebucht: Kassenbuch-Liste, Belegnummern und Kontierung laufen dann im Buchungsmonat, mit dem Vermerk „Nachtrag: Bon vom …“. Das Kaufdatum am Bon bleibt. Kartenzahlungen, private Bons und Rechnungen bleiben, wo sie sind.</p>
+      <div class="form">
+        <div class="fld"><label for="ntVon">Bons vom</label><input id="ntVon" type="date"></div>
+        <div class="fld"><label for="ntBis">bis</label><input id="ntBis" type="date"></div>
+        <div class="fld"><label for="ntBuch">Buchungsdatum im Kassenbuch</label><input id="ntBuch" type="date"></div>
+        <div class="fld"><label for="ntArt">Datum je Bon</label><select id="ntArt"><option value="ein">Alle Bons an diesem einen Tag</option><option value="tag">Gleicher Kalendertag im Buchungsmonat (z. B. 14.03. → 14.11.)</option></select></div>
+      </div>
+      <p class="hint" id="ntSum">Zeitraum und Buchungsdatum wählen, dann „Vorschau“.</p>
+      <div class="prwrap"><table class="prtab"><thead><tr><th>Monat</th><th class="r">Bons</th><th class="r">Ausgaben bar</th><th class="r">Einlagen</th><th class="r">zu prüfen</th></tr></thead><tbody id="ntBody"></tbody></table></div>
+      <p class="hint">Bitte vorher mit dem Steuerberater abstimmen: Vorsteuer und Aufwand fallen dann in den Buchungsmonat, und der Kassenbestand im Buchungsmonat sinkt um die Summe.</p>
+    </div>
+    <div class="dfoot"><button class="btn ghost" type="button" id="ntZurueck">Rückgängig</button><span class="sp"></span><button class="btn ghost" type="button" id="ntVor">Vorschau</button><button class="btn primary" type="button" id="ntGo" disabled>Als Nachtrag buchen</button></div>
   </div>
 </dialog>
 <dialog id="kdlg">
@@ -1533,7 +1551,7 @@ drop.addEventListener("drop",e=>{e.preventDefault(); drop.classList.remove("over
 document.addEventListener("paste",e=>{ const fs=[...(e.clipboardData?.files||[])].filter(f=>/^image\/|pdf/.test(f.type)); if (fs.length) enqueue(fs); });
 
 /* ---------- Export ---------- */
-function numbered(){ const items=belege.filter(b=>b.monat===curM && (b.bereich==="geschaeft" || einlBon(b))).map(b=>b.buchungsdatum ? {...b, datum:b.buchungsdatum, belegdatum:b.datum, haendler:`${b.haendler||"Beleg"} (Nachtrag: Bon vom ${fmtD(b.datum)})`, nachtrag:true} : b).sort((a,b)=>(a.datum||"9999").localeCompare(b.datum||"9999") || a.erstellt-b.erstellt); const [y,m]=curM.split("-"), pre=`${y}${m}-`, pad=i=>pre+String(i).padStart(3,"0");
+function numbered(){ const items=belege.filter(b=>b.monat===curM && (b.bereich==="geschaeft" || einlBon(b))).map(b=>b.buchungsdatum ? {...b, datum:b.buchungsdatum, belegdatum:b.datum, haendler:`${b.haendler||"Beleg"} (Nachtrag: Bon vom ${fmtD(b.datum)})`, nachtrag:true} : b).sort((a,b)=>(a.datum||"9999").localeCompare(b.datum||"9999") || (a.belegdatum||a.datum||"").localeCompare(b.belegdatum||b.datum||"") || a.erstellt-b.erstellt); const [y,m]=curM.split("-"), pre=`${y}${m}-`, pad=i=>pre+String(i).padStart(3,"0");
   // Bereits exportierte Belege behalten ihre Nummer, nachgereichte bekommen die nächsten freien Nummern
   const fest=b=>b.exportiert && b.exportNr && b.exportNr.startsWith(pre) ? b.exportNr : null;
   let max=0; for (const b of items){ const f=fest(b); if (f) max=Math.max(max, parseInt(f.slice(pre.length),10)||0); }
@@ -2203,6 +2221,40 @@ const prName = ext => `DATEV_Versandprotokoll_${$("#prVon").value||"Beginn"}_bis
 $("#btnPr").onclick=async()=>{ const h=new Date(), z=n=>String(n).padStart(2,"0"); if (!$("#prVon").value){ $("#prVon").value=`${h.getFullYear()}-${z(h.getMonth()+1)}-01`; $("#prBis").value=`${h.getFullYear()}-${z(h.getMonth()+1)}-${z(h.getDate())}`; }
   prdlg.showModal(); try { await prLaden(); } catch(e){ $("#prSum").textContent="Konnte nicht geladen werden: "+(e?.message||e); } };
 $("#prClose").onclick=()=>prdlg.close();
+// Sammel-Nachtrag: Bar-Bons eines Zeitraums gesammelt in einen späteren Kassenbuch-Monat buchen
+const ntdlg=$("#ntdlg"); let ntListe=[];
+const ntTag = (b, buch, art) => { if (art!=="tag") return buch; const [y,m]=buch.split("-").map(Number), last=new Date(y,m,0).getDate(); return `${buch.slice(0,7)}-${String(Math.min(Number(b.datum.slice(8,10)),last)).padStart(2,"0")}`; };
+function ntAuswahl(){ const von=$("#ntVon").value, bis=$("#ntBis").value; if (!von || !bis || von>bis) return null;
+  return belege.filter(b=>b.datum && b.datum>=von && b.datum<=bis && !istRe(b) && b.status!=="lesen" && imKassenbuch(b)); }
+function ntVorschau(){ const buch=$("#ntBuch").value, l=ntAuswahl(); $("#ntGo").disabled=true; const tb=$("#ntBody"); tb.replaceChildren(); ntListe=[];
+  if (!l){ $("#ntSum").textContent="Bitte Zeitraum „Bons vom … bis …“ richtig eintragen."; return; }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(buch)){ $("#ntSum").textContent="Bitte das Buchungsdatum eintragen."; return; }
+  if (buch.slice(0,7) <= $("#ntBis").value.slice(0,7)){ $("#ntSum").textContent="Das Buchungsdatum muss in einem späteren Monat liegen als der Zeitraum."; return; }
+  const g=new Map(); let aus=0, ein=0, pr=0;
+  for (const b of l){ const m=b.datum.slice(0,7), e=g.get(m)||{n:0,aus:0,ein:0,pr:0}; e.n++; if (einlBon(b)) e.ein+=b._einlageSum||0; else e.aus+=b.betrag||0; if (needsCheck(b)) e.pr++; g.set(m,e); }
+  for (const [m,e] of [...g].sort()){ const tr=document.createElement("tr"); for (const [t,c] of [[mLabel(m)],[e.n,"r"],[fmtE(e.aus),"r"],[e.ein?fmtE(e.ein):"","r"],[e.pr||"","r"]]){ const td=document.createElement("td"); td.textContent=t; if(c) td.className=c; tr.append(td); } tb.append(tr); aus+=e.aus; ein+=e.ein; pr+=e.pr; }
+  ntListe=l; const schon=l.filter(b=>b.buchungsdatum).length;
+  $("#ntSum").textContent = !l.length ? "Im Zeitraum gibt es keine Bar-Bons fürs Kassenbuch." :
+    `${l.length} Bar-Bons, Ausgaben ${fmtE(aus)}${ein?`, Einlagen ${fmtE(ein)}`:""}. Werden gebucht im ${mLabel(buch.slice(0,7))}${$("#ntArt").value==="ein"?` am ${fmtD(buch)}`:""}.`
+    + (pr?` Achtung: ${pr} davon sind noch nicht geprüft, bitte vorher prüfen (Betrag, Datum, Zahlart).`:"") + (schon?` ${schon} haben schon einen Nachtrag und werden umgestellt.`:"");
+  $("#ntGo").disabled=!l.length; }
+["ntVon","ntBis","ntBuch","ntArt"].forEach(id=>$("#"+id).addEventListener("change", ()=>{ $("#ntGo").disabled=true; }));
+$("#btnNtSam").onclick=()=>{ const y=new Date().getFullYear(); if (!$("#ntVon").value) $("#ntVon").value=`${y}-01-01`; $("#ntBody").replaceChildren(); $("#ntGo").disabled=true; $("#ntSum").textContent="Zeitraum und Buchungsdatum wählen, dann „Vorschau“."; ntdlg.showModal(); };
+$("#ntClose").onclick=()=>ntdlg.close();
+$("#ntVor").onclick=ntVorschau;
+$("#ntGo").onclick=async()=>{ const buch=$("#ntBuch").value, art=$("#ntArt").value, l=ntListe.slice(), jetzt=Date.now(); if (!l.length) return; const btn=$("#ntGo"); btn.disabled=true; let ok=0, f=0;
+  for (const b of l){ const bd=ntTag(b, buch, art); const raw=rawBelege.find(x=>x.id===b.id)||b;
+    const vor = raw.vorNachtrag || {monat:raw.monat, exportiert:raw.exportiert||null, kbExportiert:raw.kbExportiert||null, exportNr:raw.exportNr||null};
+    try { await col.doc(b.id).update({buchungsdatum:bd, monat:bd.slice(0,7), nachtragAus:false, nachtragSammel:jetzt, vorNachtrag:vor, exportiert:null, kbExportiert:null, exportNr:null}); ok++; } catch(e){ f++; }
+    $("#ntSum").textContent=`Wird gebucht … ${ok+f} von ${l.length}`; }
+  $("#ntSum").textContent = `Fertig: ${ok} Bons als Nachtrag im ${mLabel(buch.slice(0,7))} gebucht.` + (f?` ${f} konnten nicht gespeichert werden, bitte nochmal „Vorschau“ und „Als Nachtrag buchen“.`:"") + " Du findest sie jetzt im Buchungsmonat.";
+  toast(`${ok} Bons als Nachtrag gebucht.`); };
+$("#ntZurueck").onclick=async()=>{ const von=$("#ntVon").value, bis=$("#ntBis").value; if (!von || !bis){ $("#ntSum").textContent="Für Rückgängig bitte den Zeitraum „Bons vom … bis …“ eintragen."; return; }
+  const l=rawBelege.filter(b=>b.nachtragSammel && b.datum && b.datum>=von && b.datum<=bis); if (!l.length){ $("#ntSum").textContent="Im Zeitraum gibt es keine gesammelten Nachträge."; return; }
+  const btn=$("#ntZurueck"); if (!btn.classList.contains("armed")){ btn.classList.add("armed"); btn.textContent=`Wirklich ${l.length} Nachträge zurücknehmen?`; setTimeout(()=>{ btn.classList.remove("armed"); btn.textContent="Rückgängig"; }, 6000); return; }
+  btn.classList.remove("armed"); btn.textContent="Rückgängig"; let ok=0;
+  for (const b of l){ const v=b.vorNachtrag||{}; try { await col.doc(b.id).update({buchungsdatum:null, nachtragSammel:null, vorNachtrag:null, monat:v.monat||b.datum.slice(0,7), exportiert:v.exportiert||null, kbExportiert:v.kbExportiert||null, exportNr:v.exportNr||null}); ok++; } catch(e){} }
+  $("#ntSum").textContent=`${ok} Nachträge zurückgenommen, die Bons stehen wieder in ihrem Kaufmonat.`; $("#ntBody").replaceChildren(); };
 $("#prLaden").onclick=()=>prLaden().catch(e=>{ $("#prSum").textContent="Fehler: "+(e?.message||e); });
 $("#prCsv").onclick=async()=>{ const rows=[["Gesendet am","Uhrzeit","Art","Belegdatum","Lieferant/Händler","Betrag","Datei","Empfänger","Ergebnis","Hinweis","Beleg-ID"]];
   for (const e of prDaten){ const d=new Date(e.created_at); rows.push([d.toLocaleDateString("de-DE"), d.toLocaleTimeString("de-DE"), prArtTxt(e.art), e.belegdatum?fmtD(e.belegdatum):"", e.name||"", csvZahl(e.betrag??""), e.datei||"", e.an, e.ok?"gesendet":"fehlgeschlagen", e.info||"", e.beleg_id||""]); }
