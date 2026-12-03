@@ -22,7 +22,14 @@ export async function sendeMail(m: Mail): Promise<void> {
   if (m.replyTo) body.replyTo = { email: m.replyTo };
   if (m.anhang?.length) body.attachment = m.anhang.map(a => ({ name: a.name, content: Buffer.from(a.data).toString("base64") }));
   const r = await fetch("https://api.brevo.com/v3/smtp/email", { method: "POST", headers: { "api-key": key, "content-type": "application/json", accept: "application/json" }, body: JSON.stringify(body) });
-  if (!r.ok) { const t = await r.text().catch(() => ""); console.error("Brevo", r.status, t.slice(0, 300)); throw new Error(r.status === 401 ? "Der Mail-Schlüssel ist ungültig." : "Die E-Mail konnte nicht gesendet werden (" + r.status + ")."); }
+  if (!r.ok) { const t = await r.text().catch(() => ""); console.error("Brevo", r.status, t.slice(0, 300)); 
+    // Brevo-Meldung genauer weitergeben (enthält keine Schlüssel)
+    const ip = /ip address|unrecogni[sz]ed ip/i.test(t), key = /key not found|invalid api key|api-key/i.test(t), absender = /sender|from/i.test(t) && r.status === 400;
+    throw new Error(r.status === 401 && ip ? "Brevo blockiert den Versand von unbekannten IP-Adressen. Bitte in Brevo unter Sicherheit → Autorisierte IPs die Sperre ausschalten."
+      : r.status === 401 && key ? "Brevo kennt diesen API-Schlüssel nicht. Bitte einen neuen API-Schlüssel (beginnt mit xkeysib-) anlegen und in Netlify eintragen."
+      : r.status === 401 ? "Brevo lehnt den Schlüssel ab (" + t.replace(/[^\w .:,-]/g, "").slice(0, 120) + ")."
+      : absender ? "Brevo lehnt die Absenderadresse ab. Bitte prüfen, ob MAIL_FROM zu einer in Brevo bestätigten Domain gehört."
+      : "Die E-Mail konnte nicht gesendet werden (" + r.status + ")."); }
 }
 
 export const esc = (s: string) => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
