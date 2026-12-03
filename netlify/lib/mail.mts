@@ -29,7 +29,7 @@ export const esc = (s: string) => String(s).replace(/[&<>"]/g, c => ({ "&": "&am
 export const adressen = (s: unknown) => String(s || "").split(/[;,\s]+/).map(x => x.trim().toLowerCase()).filter(x => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(x)).slice(0, 5);
 
 export async function heuteGesendet(tenant: string): Promise<number> {
-  const r = await dbx().sql`SELECT COUNT(*) AS n FROM mail_log WHERE tenant_id = ${tenant} AND ok AND created_at > NOW() - INTERVAL '1 day'`;
+  const r = await dbx().sql`SELECT COUNT(*) AS n FROM mail_log WHERE tenant_id = ${tenant} AND ok AND art <> 'datev' AND created_at > NOW() - INTERVAL '1 day'`;
   return Number(r[0].n);
 }
 export async function protokoll(tenant: string, uid: string | null, art: string, an: string, ok: boolean, info = "") {
