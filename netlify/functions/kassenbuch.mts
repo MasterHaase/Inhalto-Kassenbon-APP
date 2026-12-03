@@ -12,6 +12,8 @@ import { dbx } from "../lib/db.mts";
 import { readSession, json, unauthorized, forbidden, sameOrigin, gesperrt, newId } from "../lib/auth.mts";
 import { seal } from "../lib/geheim.mts";
 import { zielPruefen, senden, buchungHash } from "../lib/kassenbuch.mts";
+import { datevSenden } from "../lib/datev-upload.mts";
+import { mailReady, adressen } from "../lib/mail.mts";
 
 export const TYPEN: Record<string, string> = { webhook: "Eigene Schnittstelle (JSON per HTTPS)" };
 const AUTH = new Set(["keine", "bearer", "header", "basic"]);
@@ -90,10 +92,11 @@ export default async (req: Request, context: Context) => {
 
   // Aktueller Kassenbuch-Stand aus der App (für das automatische Senden)
   if (aktion === "stand" && req.method === "POST") {
-    const auto = Number((await db.sql`SELECT COUNT(*) AS n FROM kassenbuch_api WHERE tenant_id = ${who.tenant} AND aktiv AND modus = 'taeglich'`)[0].n);
+    const auto = Number((await db.sql`SELECT COUNT(*) AS n FROM kassenbuch_api WHERE tenant_id = ${who.tenant} AND aktiv AND modus = 'taeglich'`)[0].n)
+      + Number((await db.sql`SELECT COUNT(*) AS n FROM datev_versand WHERE tenant_id = ${who.tenant} AND modus <> 'aus' AND email IS NOT NULL`)[0].n);
     if (!auto) return json({ ok: true, noetig: false });
     let b: any = {}; try { b = await req.json(); } catch {}
-    const monate = b.monate && typeof b.monate === "object" ? Object.entries(b.monate).slice(0, 3) : [];
+    const monate = b.monate && typeof b.monate === "object" ? Object.entries(b.monate).slice(0, 24) : [];
     for (const [m, d] of monate as any[]) {
       if (!/^\d{4}-\d{2}$/.test(m) || !Array.isArray(d?.buchungen)) continue;
       const daten = JSON.stringify({ buchungen: d.buchungen.slice(0, 3000), summen: d.summen || null, gegenkonto: d.gegenkonto || null });
@@ -102,6 +105,27 @@ export default async (req: Request, context: Context) => {
         ON CONFLICT (tenant_id, monat) DO UPDATE SET daten = EXCLUDED.daten, updated_at = NOW()`;
     }
     return json({ ok: true, noetig: true });
+  }
+
+  // Belegbilder der Kasse an die DATEV-Upload-Adresse
+  if (aktion === "datev" && req.method === "GET") {
+    const c = (await db.sql`SELECT email, modus, stunde, ab_datum, zuletzt, letzter_status, offen FROM datev_versand WHERE tenant_id = ${who.tenant}`)[0] || null;
+    const n = c?.email ? Number((await db.sql`SELECT COUNT(*) AS n FROM datev_gesendet WHERE tenant_id = ${who.tenant} AND email = ${c.email}`)[0].n) : 0;
+    return json({ einstellung: c, gesendet: n, mail: mailReady(), darfAendern: who.role === "inhaber" });
+  }
+  if (aktion === "datev" && req.method === "POST") {
+    if (who.role !== "inhaber") return forbidden();
+    let b: any = {}; try { b = await req.json(); } catch {}
+    const email = adressen(b.email)[0] || null, modus = ["aus", "taeglich", "manuell"].includes(b.modus) ? b.modus : "aus";
+    const stunde = Math.min(23, Math.max(0, Number(b.stunde) || 0)), ab = /^\d{4}-\d{2}-\d{2}$/.test(String(b.ab_datum || "")) ? String(b.ab_datum) : new Date().toISOString().slice(0, 8) + "01";
+    if (modus !== "aus" && !email) return json({ error: "Bitte die DATEV-Upload-Adresse eintragen." }, 400);
+    await db.sql`INSERT INTO datev_versand (tenant_id, email, modus, stunde, ab_datum, updated_at) VALUES (${who.tenant}, ${email}, ${modus}, ${stunde}, ${ab}, NOW())
+      ON CONFLICT (tenant_id) DO UPDATE SET email = EXCLUDED.email, modus = EXCLUDED.modus, stunde = EXCLUDED.stunde, ab_datum = EXCLUDED.ab_datum, updated_at = NOW()`;
+    return json({ ok: true, email, modus, stunde, ab_datum: ab });
+  }
+  if (aktion === "datev-senden" && req.method === "POST") {
+    const r = await datevSenden(who.tenant, 18000);
+    return json(r, r.fehler ? 400 : 200);
   }
 
   return json({ error: "Unbekannte Aktion." }, 404);

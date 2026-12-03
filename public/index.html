@@ -350,7 +350,7 @@ dialog::backdrop{background:rgba(10,20,16,.55)}
     <p class="status" id="exStatus"></p>
     <div class="exnew" id="exMailBox" hidden><button class="btn primary" type="button" id="exSend" hidden>Jetzt per E-Mail senden</button><button class="btn" type="button" id="exMail">Als E-Mail-Entwurf herunterladen</button><label><input type="checkbox" id="exMailImgs" checked> Belegbilder mitschicken (verkleinert)</label><span class="hint" id="exMailTxt" style="margin:0;flex-basis:100%"></span></div>
     <p class="exinfo" id="exInfo"><span id="exInfoTxt"></span><button class="btn small ghost" type="button" id="exMarkAll">Alle als exportiert markieren</button></p>
-    <button class="btn small" type="button" id="btnDatev">DATEV-Einstellungen (Kontenrahmen, Konten, Berater-Nr.)</button> <button class="btn small" type="button" id="btnKbApi">Kassenbuch-Schnittstelle (API)</button>
+    <button class="btn small" type="button" id="btnDatev">DATEV-Einstellungen (Kontenrahmen, Konten, Berater-Nr.)</button> <button class="btn small" type="button" id="btnKbApi">Kassenbuch-Schnittstelle (API)</button> <button class="btn small" type="button" id="btnDvUp">Belegbilder Kasse an DATEV</button>
     <button class="btn small ghost" type="button" id="btnBildPruef">Bilder prüfen</button> <button class="btn small ghost" type="button" id="btnBildZu">Alte Bilder zuordnen</button><pre class="hint" id="bildPruef" hidden style="white-space:pre-wrap;user-select:all"></pre>
     <p class="notice">Hinweis: Diese App bereitet Belege für DATEV vor. Sie ist selbst kein GoBD-konformes Kassenbuch. Das Kassenbuch wird in der Hotelsoftware geführt. Belegnummern werden beim Export je Monat nach Datum vergeben. Nachgereichte Belege bekommen danach die nächste freie Nummer, bereits exportierte behalten ihre.</p>
   </section>
@@ -517,6 +517,25 @@ Erwartete Antwort: HTTP 2xx. Beim Test ist "test": true und "buchungen" leer.</p
       <p class="hint" id="kaMsg" hidden></p>
     </div>
     <div class="dfoot"><span class="sp"></span><button class="btn primary" type="button" id="kaAdd">Hinzufügen</button></div>
+  </div>
+</dialog>
+<dialog id="dvdlg">
+  <div class="dlg">
+    <div class="dhead"><h3>Belegbilder Kasse an DATEV</h3><button class="iconbtn" type="button" id="dvClose" aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="dbody">
+      <p class="hint">Die App schickt die Bilder der Kassenbelege an deine DATEV-Upload-Adresse für den Belegtyp Kasse. Jeder Beleg wird eine Datei (mehrseitige Bons als PDF) und geht nur einmal raus. Buchungen werden nicht gesendet, nur die Bilder. Es gehen nur geprüfte Belege raus.</p>
+      <p class="hint">Die Adresse findest du in DATEV Unternehmen online unter Belege → Belege hochladen → per E-Mail (Belegtyp Kasse).</p>
+      <div class="form">
+        <div class="fld" style="grid-column:1/-1"><label for="dvEmail">DATEV-Upload-Adresse Kasse</label><input id="dvEmail" type="email" placeholder="…@uploadmail.datev.de"></div>
+        <div class="fld"><label for="dvModus">Senden</label><select id="dvModus"><option value="aus">Aus</option><option value="taeglich">Täglich automatisch</option><option value="manuell">Nur von Hand</option></select></div>
+        <div class="fld" id="dvStundeBox"><label for="dvStunde">Uhrzeit</label><select id="dvStunde"></select></div>
+        <div class="fld"><label for="dvAb">Belege ab Datum</label><input id="dvAb" type="date"></div>
+      </div>
+      <p class="hint">„Belege ab Datum“: Ältere Bons, die du schon selbst bei DATEV hochgeladen hast, werden so nicht doppelt geschickt.</p>
+      <p class="hint" id="dvInfo"></p>
+      <p class="hint" id="dvMsg" hidden></p>
+    </div>
+    <div class="dfoot"><button class="btn ghost" type="button" id="dvJetzt">Jetzt senden</button><span class="sp"></span><button class="btn primary" type="button" id="dvSave">Speichern</button></div>
   </div>
 </dialog>
 <dialog id="kdlg">
@@ -1505,7 +1524,7 @@ async function imgsToPdf(ids, small){
   if (!doc) throw new Error("keine Bilder"); return doc.output("arraybuffer");
 }
 async function addImages(z, list, st, small, asPdf){
-  let k=0;
+  let k=0; const vorher=Object.keys(z.files||{}).length; addImages.fehlt=addImages.fehlt||[];
   await pmap(list, 6, async b=>{ const kr=kontRows(b).slice().sort((a,c)=>Math.abs(c.brutto)-Math.abs(a.brutto)); const ktos=[...new Set(kr.map(r=>r.konto))].slice(0,3).join("+");
     const base=`${b.datum||"ohne-Datum"}_${safeName(b.haendler)||"Beleg"}_${fmtN(b.bereich==="privat"?b._einlageSum:b.betrag).replace(",","-")||"0"}EUR_${zielOf(b).replace(/ /g,"-")}${ktos?"_Kto"+ktos:""}${b._entnahme?(b.zahlart==="bar"?"_Privat-aus-Kasse":"_Privatentnahme"):b.bereich==="privat"?"_Einlage":b.zahlart==="privatkarte"?"_private-Karte-aus-Kasse":""}_${b.nr}`;
     const ids=b.bildIds||[]; st.textContent=`Belegbilder: ${++k} von ${list.length} …`;
@@ -1521,8 +1540,11 @@ async function addImages(z, list, st, small, asPdf){
       const pages = b.originalId && b.originalExt ? [b.originalId, ...ids.slice(1)] : ids;
       if (pages.length) try { z.file(base+".pdf", await imgsToPdf(pages, small)); return; } catch(e){} }
     if (b.originalId){ try { z.file(base+"."+(b.originalExt||"pdf"), await (await getBlob(b.originalId)).arrayBuffer()); return; } catch(e){} }
-    for (let i=0;i<ids.length;i++){ try { z.file(base+(ids.length>1?`_S${i+1}`:"")+".jpg", await (await getBlob(ids[i])).arrayBuffer()); } catch(e){} } });
+    let ok=0; for (let i=0;i<ids.length;i++){ try { z.file(base+(ids.length>1?`_S${i+1}`:"")+".jpg", await (await getBlob(ids[i])).arrayBuffer()); ok++; } catch(e){} }
+    if (!ok) addImages.fehlt.push(b); });
 }
+// Hinweis, wenn Belegbilder nicht gefunden wurden (z. B. alte Bilder noch nicht zugeordnet)
+const fehlHinweis=()=>{ const f=addImages.fehlt||[]; addImages.fehlt=[]; if (!f.length) return ""; return ` Achtung: Zu ${f.length} Beleg${f.length===1?"":"en"} fehlt das Bild (${f.slice(0,3).map(b=>`${fmtD(b.datum)} ${b.haendler||""}`).join(", ")}${f.length>3?" …":""}). Bitte unter Exportieren „Alte Bilder zuordnen“ drücken und erneut exportieren.`; };
 /* ---------- Kassenbuch-Liste und Kontierung ---------- */
 const r2e = n => Math.round(n*100)/100;
 const ustOf = (br, satz) => satz ? r2e(br - br/(1+satz/100)) : 0;
@@ -1766,7 +1788,7 @@ async function doExport(kind, btn){
       await buildPaketTeile(root, list, tag, st, false);
       st.textContent="Paket wird gepackt …";
       const zipData = await z.generateAsync({type:"uint8array", compression:"STORE"});
-      await save(`Monatspaket_${tag}.zip`, zipData); lastPaket={tag, list, monat:curM, nachtrag:nurNeu, groesse:zipData.length}; showMailBox(); st.textContent+=warnOpen(list); done.push(["exportiert", list]);
+      await save(`Monatspaket_${tag}.zip`, zipData); lastPaket={tag, list, monat:curM, nachtrag:nurNeu, groesse:zipData.length}; showMailBox(); st.textContent+=warnOpen(list)+fehlHinweis(); done.push(["exportiert", list]);
     }
     else if (kind==="kbpdf"){ if(!kb.length){st.textContent="Keine Kassenbuch-Belege dabei.";return;} await save(`Kassenbuch-Liste_${tag}.pdf`, kbPdf(kb)); st.textContent+=warnOpen(kb); done.push(["kbExportiert", kb]); }
     else if (kind==="kbxlsx"){ if(!kb.length){st.textContent="Keine Kassenbuch-Belege dabei.";return;} await save(`Kassenbuch-Liste_${tag}.xlsx`, kbXlsx(kb)); st.textContent+=warnOpen(kb); done.push(["kbExportiert", kb]); }
@@ -1826,7 +1848,7 @@ $("#exSend").onclick=async()=>{ if (!lastPaket || mailFehltEmpf()) return; const
       const m=await fetch("/api/mail/export",{method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({fileId:j.id, name, an:c.mailAn, cc:c.mailCc, replyTo:c.mailVon, betreff:rep(c.mailBetreff||MAIL_BETREFF)+teil, text:(groups.length>1?`Teil ${i+1} von ${groups.length}.\n\n`:"")+rep(c.mailText||MAIL_TEXT)})});
       const mj=await m.json(); if (!m.ok) throw new Error(mj.error||("Senden "+m.status)); alsLink=alsLink||mj.alsLink; an=mj.an.concat(mj.cc||[]);
     }
-    st.textContent=`Gesendet an ${an.join(", ")}${groups.length>1?` (${groups.length} E-Mails)`:""}${alsLink?". Das Paket war zu groß für einen Anhang, die E-Mail enthält einen Download-Link (14 Tage gültig).":"."}`;
+    st.textContent=`Gesendet an ${an.join(", ")}${groups.length>1?` (${groups.length} E-Mails)`:""}${alsLink?". Das Paket war zu groß für einen Anhang, die E-Mail enthält einen Download-Link (14 Tage gültig).":"."}`+fehlHinweis();
     busyOff("E-Mail gesendet");
   } catch(e){ st.textContent="E-Mail konnte nicht gesendet werden: "+(e?.message||"unbekannter Fehler"); busyOff("Senden fehlgeschlagen"); }
   finally { btn.disabled=false; } };
@@ -1842,6 +1864,7 @@ $("#exMail").onclick=async()=>{ if (!lastPaket || mailFehltEmpf()) return; const
       await save(name.replace(/\.zip$/,"")+"_E-Mail.eml", buildEml({name, data, monat:p.monat, nachtrag:p.nachtrag, teil:i+1, von:groups.length}));
       if (i<groups.length-1) await new Promise(res=>setTimeout(res,800)); }
     st.textContent = groups.length>1 ? `${groups.length} E-Mail-Entwürfe heruntergeladen (je unter 25 MB). Jede Datei öffnen und senden.` : "E-Mail-Entwurf heruntergeladen. Datei öffnen, dann erscheint die Mail in Outlook mit Anhang. Senden nicht vergessen.";
+    st.textContent+=fehlHinweis();
   } catch(e){ st.textContent="E-Mail konnte nicht erstellt werden: "+(e?.message||"unbekannter Fehler"); }
   finally { btn.disabled=false; } };
 $("#exMarkAll").onclick=async()=>{ const b=$("#exMarkAll"); if (!b.classList.contains("armed")){ b.classList.add("armed"); b.textContent="Wirklich alle markieren?"; return; }
@@ -1996,6 +2019,36 @@ $("#kaListe").onclick=async e=>{ if (e.target.closest("select")) return; const b
     else if (a==="test") kaMsg(j.ok?`Verbindung funktioniert (${j.status}).`:`Test fehlgeschlagen: ${j.status||j.error}`);
     else kaMsg(j.ok?`${j.anzahl} Buchungen für ${mLabel(curM)} gesendet.`:`Senden fehlgeschlagen: ${j.status||j.error}`);
   } catch(err){ kaMsg("Fehler: "+(err?.message||err)); } finally { await kaLaden(); } };
+// Belegbilder der Kasse an die DATEV-Upload-Adresse
+const dvdlg=$("#dvdlg"); let dvDaten=null;
+$("#dvStunde").innerHTML=Array.from({length:24},(_,h)=>`<option value="${h}">${String(h).padStart(2,"0")}:00 Uhr</option>`).join("");
+const dvMsg=t=>{ const m=$("#dvMsg"); m.textContent=t; m.hidden=!t; };
+const dvSicht=()=>{ $("#dvStundeBox").hidden=$("#dvModus").value!=="taeglich"; $("#dvJetzt").hidden=$("#dvModus").value==="aus"; };
+$("#dvModus").onchange=dvSicht;
+async function dvLaden(){ const r=await fetch("/api/kassenbuch/datev"); dvDaten=await r.json(); if(!r.ok) throw new Error(dvDaten.error||r.status);
+  const c=dvDaten.einstellung||{}; $("#dvEmail").value=c.email||""; $("#dvModus").value=c.modus||"aus"; $("#dvStunde").value=String(c.stunde??21);
+  $("#dvAb").value=c.ab_datum||new Date().toISOString().slice(0,8)+"01";
+  for (const id of ["dvEmail","dvModus","dvStunde","dvAb","dvSave"]) $("#"+id).disabled=!dvDaten.darfAendern;
+  $("#dvInfo").textContent=(dvDaten.gesendet?`Bisher ${dvDaten.gesendet} Belege an DATEV gesendet. `:"")+(c.letzter_status?`Zuletzt: ${c.letzter_status}. `:"")+(dvDaten.mail?"":"Hinweis: Der E-Mail-Versand (Brevo) ist noch nicht eingerichtet, vorher geht nichts raus.");
+  dvSicht(); }
+$("#btnDvUp").onclick=async()=>{ dvMsg(""); dvdlg.showModal(); try { await dvLaden(); } catch(e){ dvMsg("Konnte nicht geladen werden: "+(e?.message||e)); } };
+$("#dvClose").onclick=()=>dvdlg.close();
+async function dvSpeichern(){ const r=await fetch("/api/kassenbuch/datev",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:$("#dvEmail").value.trim(), modus:$("#dvModus").value, stunde:+$("#dvStunde").value, ab_datum:$("#dvAb").value})});
+  const j=await r.json(); if(!r.ok) throw new Error(j.error||r.status); if ($("#dvEmail").value.trim() && !j.email) throw new Error("Die Adresse ist ungültig."); return j; }
+// Kassenbuch-Stand aller Monate ab Datum hochladen (Grundlage für den Versand)
+async function dvStandAb(ab){ const ms=[...new Set(belege.map(b=>b.monat).filter(m=>m && m>=String(ab).slice(0,7)))].sort().slice(-24); const save0=curM, monate={};
+  try { for (const m of ms){ curM=m; monate[m]=kaBuchungen(true); } } finally { curM=save0; }
+  if (!ms.length) return; const r=await fetch("/api/kassenbuch/stand",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({monate})}); if (!r.ok) throw new Error("Stand "+r.status); kaStandNoetig=true; }
+$("#dvSave").onclick=async()=>{ const b=$("#dvSave"); b.disabled=true;
+  try { const j=await dvSpeichern(); if (j.modus!=="aus") await dvStandAb(j.ab_datum); dvdlg.close(); toast(j.modus==="taeglich"?`Gespeichert: Belegbilder täglich um ${j.stunde} Uhr an DATEV.`:j.modus==="manuell"?"Gespeichert: Belegbilder nur von Hand an DATEV.":"Gespeichert: Versand an DATEV ist aus."); }
+  catch(e){ dvMsg("Nicht gespeichert: "+(e?.message||e)); } finally { b.disabled=!dvDaten?.darfAendern; } };
+$("#dvJetzt").onclick=async()=>{ const b=$("#dvJetzt"); b.disabled=true; dvMsg("Wird vorbereitet …"); let summe=0, fehlend=0, liste=[];
+  try { if (dvDaten?.darfAendern) await dvSpeichern(); await dvStandAb($("#dvAb").value);
+    for (let runde=0; runde<30; runde++){ const r=await fetch("/api/kassenbuch/datev-senden",{method:"POST"}); const j=await r.json(); if(!r.ok) throw new Error(j.fehler||j.error||r.status);
+      summe+=j.gesendet; fehlend=j.fehlend; liste=j.fehlendListe||[]; dvMsg(`${summe} Belege gesendet${j.offen?`, noch ${j.offen} …`:""}`); if (!j.offen || !j.gesendet) break; }
+    dvMsg(`Fertig: ${summe} Belege an DATEV gesendet.`+(fehlend?` ${fehlend} Belege ohne Bild (${liste.join(", ")}${fehlend>liste.length?" …":""}), bitte „Alte Bilder zuordnen“ drücken.`:"")+(summe?"":" Es war nichts Neues zu senden."));
+    await dvLaden(); }
+  catch(e){ dvMsg("Senden fehlgeschlagen: "+(e?.message||e)+(summe?` (bis dahin ${summe} gesendet)`:"")); } finally { b.disabled=false; } };
 // Kurzbefehl-Dialog
 const scdlg=$("#scdlg");
 $("#btnShortcut").onclick=()=>{ $("#scUrl").value=location.origin+"/api/upload"; $("#scTokBox").hidden=true; $("#scMsg").hidden=true; scdlg.showModal(); };

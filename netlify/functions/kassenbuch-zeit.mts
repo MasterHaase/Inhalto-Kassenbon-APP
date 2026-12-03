@@ -2,6 +2,7 @@
 import type { Config } from "@netlify/functions";
 import { dbx } from "../lib/db.mts";
 import { autoSenden, berlinHeute } from "../lib/kassenbuch.mts";
+import { datevSenden } from "../lib/datev-upload.mts";
 
 export default async () => {
   const db = dbx(); const jetzt = berlinHeute();
@@ -18,6 +19,11 @@ export default async () => {
       await db.sql`UPDATE kassenbuch_api SET zuletzt = NOW(), letzter_status = ${((r.ok ? "OK automatisch " : "Fehler automatisch ") + status).slice(0, 250)} WHERE id = ${v.id}`;
     } catch (e) { console.error("kassenbuch auto", v.id, e); }
   }
+  // Belegbilder an DATEV: zur eingestellten Uhrzeit, oder weiter, wenn beim letzten Lauf etwas übrig blieb
+  const dv = await db.sql`SELECT d.tenant_id FROM datev_versand d JOIN tenants t ON t.id = d.tenant_id
+    WHERE d.modus = 'taeglich' AND d.email IS NOT NULL AND COALESCE(t.status, 'aktiv') <> 'gesperrt'
+      AND (d.stunde = ${jetzt.stunde} OR d.offen) AND (d.zuletzt IS NULL OR d.zuletzt < NOW() - INTERVAL '50 minutes')`;
+  for (const d of dv) { try { const r = await datevSenden(d.tenant_id, 20000); console.log("DATEV", d.tenant_id, JSON.stringify(r)); } catch (e) { console.error("datev auto", d.tenant_id, e); } }
   console.log(`Kassenbuch automatisch ${jetzt.stunde} Uhr: ${faellig.length} fällig`);
 };
 
