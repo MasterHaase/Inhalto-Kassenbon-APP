@@ -130,6 +130,23 @@ export default async (req: Request, context: Context) => {
       ON CONFLICT (tenant_id) DO UPDATE SET email = EXCLUDED.email, modus = EXCLUDED.modus, stunde = EXCLUDED.stunde, wochentag = EXCLUDED.wochentag, monatstag = EXCLUDED.monatstag, ab_datum = EXCLUDED.ab_datum, bank_email = EXCLUDED.bank_email, bank_ab = EXCLUDED.bank_ab, updated_at = NOW()`;
     return json({ ok: true, email, modus, stunde, wochentag, monatstag, ab_datum: ab, bank_email: bankEmail, bank_ab: bankAb });
   }
+  // Nochmal senden: Versandmarken ab Datum löschen (z. B. wenn DATEV die Mails abgelehnt hat), der nächste Versand schickt die Belege erneut
+  if (aktion === "datev-neu" && req.method === "POST") {
+    if (who.role !== "inhaber") return forbidden();
+    let b: any = {}; try { b = await req.json(); } catch {}
+    const art = b.art === "kasse" ? "kasse" : b.art === "bank" ? "bank" : null;
+    const seit = /^\d{4}-\d{2}-\d{2}$/.test(String(b.seit || "")) ? String(b.seit) : null;
+    if (!art || !seit) return json({ error: "Bitte Art und Datum wählen." }, 400);
+    const c = (await db.sql`SELECT email, bank_email FROM datev_versand WHERE tenant_id = ${who.tenant}`)[0];
+    const email = art === "kasse" ? c?.email : c?.bank_email;
+    if (!email) return json({ error: "Für diese Art ist keine DATEV-Adresse eingetragen." }, 400);
+    const ab = new Date(seit + "T00:00:00+01:00").toISOString();
+    const weg = await db.sql`DELETE FROM datev_gesendet WHERE tenant_id = ${who.tenant} AND email = ${email} AND gesendet_at >= ${ab} RETURNING beleg_id`;
+    const ids = weg.map((r: any) => r.beleg_id), feld = art === "kasse" ? "datevKasse" : "datevBank";
+    if (ids.length) await db.sql`UPDATE docs SET data = data - ${feld}, version = version + 1, seq = nextval('doc_seq'), updated_at = NOW() WHERE tenant_id = ${who.tenant} AND col = 'belege' AND id = ANY(${ids}) AND NOT deleted`;
+    await db.sql`INSERT INTO versand_log (tenant_id, beleg_id, art, an, ok, info) VALUES (${who.tenant}, ${null}, ${art}, ${email}, ${true}, ${`${ids.length} Belege ab ${seit} zum erneuten Senden freigegeben`})`;
+    return json({ ok: true, anzahl: ids.length });
+  }
   if (aktion === "datev-senden" && req.method === "POST") {
     const r = await datevSenden(who.tenant, 18000);
     return json(r, r.fehler ? 400 : 200);

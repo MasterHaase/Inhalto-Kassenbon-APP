@@ -554,6 +554,11 @@ Erwartete Antwort: HTTP 2xx. Beim Test ist "test": true und "buchungen" leer.</p
       <p class="hint">Automatisch geht jeweils alles raus, was seit dem letzten Mal neu und geprüft ist. Monatlich am 1. heißt also: der ganze Vormonat. „Belege ab Datum“: Ältere Bons, die du schon selbst bei DATEV hochgeladen hast, werden so nicht doppelt geschickt.</p>
       <p class="hint" id="dvInfo"></p>
       <p class="hint" id="dvMsg" hidden></p>
+      <details id="dvNeuBox"><summary>Nochmal senden (falls in DATEV nichts angekommen ist)</summary>
+        <p class="hint">Erst in DATEV prüfen, dass der Absender der App bei der Upload-Mail freigegeben ist. Dann hier die Art und das Datum wählen, ab dem gesendet wurde, und „Freigeben“ tippen. Danach „Jetzt senden“. Achtung: Was in DATEV schon angekommen ist, kommt dann doppelt.</p>
+        <div class="form"><div class="fld"><label for="dvNeuArt">Welche Belege</label><select id="dvNeuArt"><option value="bank">Karten- und Bankbelege (Rechnungseingang)</option><option value="kasse">Kassenbelege</option></select></div>
+          <div class="fld"><label for="dvNeuSeit">gesendet ab</label><input id="dvNeuSeit" type="date"></div></div>
+        <button class="btn small" type="button" id="dvNeu" style="margin-top:8px">Zum erneuten Senden freigeben</button></details>
     </div>
     <div class="dfoot"><button class="btn ghost" type="button" id="dvJetzt">Jetzt senden</button><span class="sp"></span><button class="btn primary" type="button" id="dvSave">Speichern</button></div>
   </div>
@@ -2180,7 +2185,8 @@ async function dvLaden(){ const r=await fetch("/api/kassenbuch/datev"); dvDaten=
   $("#dvBankEmail").value=c.bank_email||""; $("#dvBankEmail").placeholder = dvDaten.rechnungseingang ? `Vorschlag: ${dvDaten.rechnungseingang} (wie bei den Rechnungen)` : "…@uploadmail.datev.de (leer = Karten- und Bankbelege nicht senden)";
   if (!c.bank_email && dvDaten.rechnungseingang) $("#dvBankEmail").value=dvDaten.rechnungseingang;
   $("#dvBankAb").value=c.bank_ab||$("#dvAb").value;
-  for (const id of ["dvEmail","dvModus","dvStunde","dvTag","dvMTag","dvAb","dvBankEmail","dvBankAb","dvSave"]) $("#"+id).disabled=!dvDaten.darfAendern;
+  if (!$("#dvNeuSeit").value) $("#dvNeuSeit").value=new Date().toISOString().slice(0,10);
+  for (const id of ["dvEmail","dvModus","dvStunde","dvTag","dvMTag","dvAb","dvBankEmail","dvBankAb","dvSave","dvNeu"]) $("#"+id).disabled=!dvDaten.darfAendern;
   $("#dvInfo").textContent=(dvDaten.gesendet?`Bisher ${dvDaten.gesendet} Kassenbelege an DATEV gesendet. `:"")+(dvDaten.gesendetBank?`${dvDaten.gesendetBank} Karten- und Bankbelege an Rechnungseingang. `:"")+(c.letzter_status?`Zuletzt: ${c.letzter_status}. `:"")+(dvDaten.mail?"":"Hinweis: Der E-Mail-Versand (Brevo) ist noch nicht eingerichtet, vorher geht nichts raus.");
   $("#dvInfo").textContent += " " + dvAufteilung($("#dvAb").value, $("#dvBankEmail").value.trim() ? $("#dvBankAb").value : null);
   dvSicht(); }
@@ -2292,6 +2298,11 @@ $("#prPdf").onclick=async()=>{ try { if (!window.jspdf) throw new Error("PDF-Mod
     styles:{fontSize:8, cellPadding:1.4}, headStyles:{fillColor:[15,107,90]}, columnStyles:{4:{halign:"right"}}});
   await save(prName("pdf"), doc.output("arraybuffer")); $("#prSum").textContent+=" PDF bereitgestellt."; } catch(e){ $("#prSum").textContent="PDF fehlgeschlagen: "+(e?.message||e); } };
 $("#dvClose").onclick=()=>dvdlg.close();
+$("#dvNeu").onclick=async()=>{ const b=$("#dvNeu"), seit=$("#dvNeuSeit").value; if (!seit){ dvMsg("Bitte das Datum wählen, ab dem gesendet wurde."); return; }
+  if (!b.classList.contains("armed")){ b.classList.add("armed"); b.textContent="Wirklich freigeben? Nochmal tippen"; setTimeout(()=>{ b.classList.remove("armed"); b.textContent="Zum erneuten Senden freigeben"; }, 6000); return; }
+  b.classList.remove("armed"); b.textContent="Zum erneuten Senden freigeben"; b.disabled=true;
+  try { const r=await fetch("/api/kassenbuch/datev-neu",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({art:$("#dvNeuArt").value, seit})}); const j=await r.json(); if(!r.ok) throw new Error(j.error||r.status);
+    dvMsg(`${j.anzahl} Belege sind wieder offen. Jetzt unten auf „Jetzt senden“ tippen.`); await dvLaden(); } catch(e){ dvMsg("Nicht freigegeben: "+(e?.message||e)); } finally { b.disabled=false; } };
 async function dvSpeichern(){ const r=await fetch("/api/kassenbuch/datev",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:$("#dvEmail").value.trim(), bank_email:$("#dvBankEmail").value.trim(), bank_ab:$("#dvBankAb").value, modus:$("#dvModus").value, stunde:+$("#dvStunde").value, wochentag:+$("#dvTag").value, monatstag:+$("#dvMTag").value, ab_datum:$("#dvAb").value})});
   const j=await r.json(); if(!r.ok) throw new Error(j.error||r.status); if ($("#dvEmail").value.trim() && !j.email) throw new Error("Die Adresse Kasse ist ungültig."); if ($("#dvBankEmail").value.trim() && !j.bank_email) throw new Error("Die Adresse Rechnungseingang ist ungültig."); return j; }
 // Kassenbuch-Stand aller Monate ab Datum hochladen (Grundlage für den Versand)
