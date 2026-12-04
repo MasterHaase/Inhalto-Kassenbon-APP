@@ -13,6 +13,7 @@ import { seal, unseal } from "./geheim.mts";
 import { datevMailReady as mailReady, sendeDatevMail as sendeMail, protokoll } from "./mail.mts";
 import { erneuern, basis, ordnerFinden, mails, anhaenge, anhangLaden, GraphFehler, graphReady } from "./graph.mts";
 import { pdfsAusSignatur } from "./mime.mts";
+import { alsPdf } from "./datev-upload.mts";
 import { rechnungLesen, type Rechnung } from "./ki.mts";
 
 const MAX_DATEI = 20_000_000;
@@ -154,7 +155,7 @@ export async function abrufen(tenant: string, budgetMs: number, lauf: Lauf) {
 }
 
 const sicher = (t: string) => String(t || "").normalize("NFKD").replace(/[^\w\- ]/g, "").trim().replace(/\s+/g, "-").slice(0, 40);
-const dateiname = (d: any) => `${d.datum || "ohne-Datum"}_${sicher(d.haendler) || "Rechnung"}_${sicher(d.rechnungsnr) || "ohne-Nr"}.${d.originalExt || "pdf"}`;
+const dateiname = (d: any) => `${d.datum || "ohne-Datum"}_${sicher(d.haendler) || "Rechnung"}_${sicher(d.rechnungsnr) || "ohne-Nr"}.pdf`;
 // Prüfen, ob eine Rechnung jetzt gesendet werden darf (Grund, falls nicht)
 export function sendeSperre(d: any, cfg: any): string | null {
   if (d.datev?.status !== "wartet") return "kein Versand vorgesehen";
@@ -183,7 +184,8 @@ export async function rechnungenSenden(tenant: string, budgetMs: number, lauf: L
     const frei = await db.sql`INSERT INTO datev_gesendet (tenant_id, beleg_id, email, datei) VALUES (${tenant}, ${d.id}, ${cfg.datev_email}, 'wird gesendet') ON CONFLICT DO NOTHING RETURNING beleg_id`;
     if (!frei.length) { await patchBeleg(tenant, d.id, { datev: { status: "gesendet", info: "war schon gesendet" } }); continue; }
     const f = (await db.sql`SELECT type FROM files WHERE id = ${x.originalId} AND tenant_id = ${tenant} AND deleted_at IS NULL`)[0];
-    const bytes = f ? await holen(x.originalId) : null;
+    const roh = f ? await holen(x.originalId) : null;
+    const bytes = roh ? await alsPdf(new Uint8Array(roh), f.type) : null; // DATEV nimmt nur PDF/TIFF
     const name = dateiname(x);
     if (!bytes) { await db.sql`DELETE FROM datev_gesendet WHERE tenant_id = ${tenant} AND beleg_id = ${d.id} AND email = ${cfg.datev_email}`; await patchBeleg(tenant, d.id, { datev: { status: "wartet", info: "Datei fehlt" } }); continue; }
     try {

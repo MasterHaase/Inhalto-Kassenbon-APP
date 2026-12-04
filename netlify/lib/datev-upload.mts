@@ -29,14 +29,21 @@ export function dateiname(d: any, ext: string, art = "Kasse") {
   return `${d.datum || "ohne-Datum"}_${sicher(d.haendler) || "Beleg"}_${betrag}EUR_${art}.${ext}`;
 }
 
-// Eine Datei je Beleg: PDF-Original direkt, ein Bild direkt, mehrere Bilder als PDF
+// Ein Bild (JPG/PNG) in ein einseitiges PDF verpacken; PDF bleibt, wie es ist
+export async function alsPdf(data: Uint8Array, type: string): Promise<Uint8Array | null> {
+  if (type === "application/pdf") return data;
+  try { const pdf = await PDFDocument.create(); const img = type === "image/png" ? await pdf.embedPng(data) : await pdf.embedJpg(data);
+    const p = pdf.addPage([img.width, img.height]); p.drawImage(img, { x: 0, y: 0, width: img.width, height: img.height }); return await pdf.save(); } catch (e) { console.error("alsPdf", e); return null; }
+}
+
+// Eine Datei je Beleg, immer PDF: PDF-Original direkt, Bilder in ein PDF
 export async function belegDatei(d: any, tenant: string, art = "Kasse"): Promise<{ name: string; data: Uint8Array } | null> {
   const ids: string[] = (d.bildIds || []).filter(Boolean);
   if (d.originalId && d.originalExt === "pdf") { const f = await datei(d.originalId, tenant); if (f) return { name: dateiname(d, "pdf", art), data: f.data }; }
   const seiten = d.originalId && d.originalExt && d.originalExt !== "pdf" ? [d.originalId, ...ids.slice(1)] : ids;
   const dateien = []; for (const id of seiten) { const f = await datei(String(id), tenant); if (f) dateien.push(f); }
   if (!dateien.length) return null;
-  if (dateien.length === 1 && /^image\/(jpeg|png)$/.test(dateien[0].type)) return { name: dateiname(d, dateien[0].type === "image/png" ? "png" : "jpg", art), data: dateien[0].data };
+  // DATEV Upload-Mail nimmt nur PDF oder TIFF an: Bilder immer als PDF senden
   const pdf = await PDFDocument.create();
   for (const f of dateien) {
     try {
