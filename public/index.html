@@ -2187,7 +2187,7 @@ async function dvLaden(){ const r=await fetch("/api/kassenbuch/datev"); dvDaten=
   $("#dvBankAb").value=c.bank_ab||$("#dvAb").value;
   if (!$("#dvNeuSeit").value) $("#dvNeuSeit").value=new Date().toISOString().slice(0,10);
   for (const id of ["dvEmail","dvModus","dvStunde","dvTag","dvMTag","dvAb","dvBankEmail","dvBankAb","dvSave","dvNeu"]) $("#"+id).disabled=!dvDaten.darfAendern;
-  $("#dvInfo").textContent=(dvDaten.gesendet?`Bisher ${dvDaten.gesendet} Kassenbelege an DATEV gesendet. `:"")+(dvDaten.gesendetBank?`${dvDaten.gesendetBank} Karten- und Bankbelege an Rechnungseingang. `:"")+(c.letzter_status?`Zuletzt: ${c.letzter_status}. `:"")+(dvDaten.mail?"":"Hinweis: Der E-Mail-Versand (Brevo) ist noch nicht eingerichtet, vorher geht nichts raus.");
+  $("#dvInfo").textContent=(dvDaten.gesendet?`Bisher ${dvDaten.gesendet} Kassenbelege an DATEV gesendet. `:"")+(dvDaten.gesendetBank?`${dvDaten.gesendetBank} Karten- und Bankbelege an Rechnungseingang. `:"")+(c.letzter_status?`Zuletzt: ${c.letzter_status}. `:"")+(dvDaten.mail?"":"Hinweis: Der E-Mail-Versand ist noch nicht eingerichtet, vorher geht nichts raus.")+(dvDaten.smtp?" Versand an DATEV über das eigene Postfach.":" Achtung: Das Postfach für den DATEV-Versand (DATEV_SMTP_USER, DATEV_SMTP_PASS) ist noch nicht eingerichtet. Über Brevo lehnt DATEV die Mails ab.");
   $("#dvInfo").textContent += " " + dvAufteilung($("#dvAb").value, $("#dvBankEmail").value.trim() ? $("#dvBankAb").value : null);
   dvSicht(); }
 // Warum gehen nicht alle Belege an DATEV Kasse? Aufschlüsselung aller Belege in der App

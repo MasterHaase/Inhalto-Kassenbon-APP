@@ -13,7 +13,7 @@ import { readSession, json, unauthorized, forbidden, sameOrigin, gesperrt, newId
 import { seal } from "../lib/geheim.mts";
 import { zielPruefen, senden, buchungHash } from "../lib/kassenbuch.mts";
 import { datevSenden } from "../lib/datev-upload.mts";
-import { mailReady, adressen } from "../lib/mail.mts";
+import { mailReady, adressen , datevMailReady, datevSmtp } from "../lib/mail.mts";
 
 export const TYPEN: Record<string, string> = { webhook: "Eigene Schnittstelle (JSON per HTTPS)" };
 const AUTH = new Set(["keine", "bearer", "header", "basic"]);
@@ -115,7 +115,7 @@ export default async (req: Request, context: Context) => {
     const n = c?.email ? Number((await db.sql`SELECT COUNT(*) AS n FROM datev_gesendet WHERE tenant_id = ${who.tenant} AND email = ${c.email}`)[0].n) : 0;
     const nb = c?.bank_email ? Number((await db.sql`SELECT COUNT(*) AS n FROM versand_log WHERE tenant_id = ${who.tenant} AND art = 'bank' AND ok`)[0].n) : 0;
     const re = (await db.sql`SELECT datev_email FROM postfach WHERE tenant_id = ${who.tenant}`)[0]?.datev_email || null;
-    return json({ einstellung: c, gesendet: n, gesendetBank: nb, rechnungseingang: re, mail: mailReady(), darfAendern: who.role === "inhaber" });
+    return json({ einstellung: c, gesendet: n, gesendetBank: nb, rechnungseingang: re, mail: datevMailReady(), smtp: datevSmtp(), darfAendern: who.role === "inhaber" });
   }
   if (aktion === "datev" && req.method === "POST") {
     if (who.role !== "inhaber") return forbidden();

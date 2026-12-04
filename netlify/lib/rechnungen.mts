@@ -10,7 +10,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { dbx } from "./db.mts";
 import { ablegen, holen } from "./speicher.mts";
 import { seal, unseal } from "./geheim.mts";
-import { mailReady, sendeMail, protokoll } from "./mail.mts";
+import { datevMailReady as mailReady, sendeDatevMail as sendeMail, protokoll } from "./mail.mts";
 import { erneuern, basis, ordnerFinden, mails, anhaenge, anhangLaden, GraphFehler, graphReady } from "./graph.mts";
 import { pdfsAusSignatur } from "./mime.mts";
 import { rechnungLesen, type Rechnung } from "./ki.mts";

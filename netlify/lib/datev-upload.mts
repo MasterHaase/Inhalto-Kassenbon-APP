@@ -4,7 +4,7 @@
 import { PDFDocument } from "pdf-lib";
 import { dbx } from "./db.mts";
 import { holen } from "./speicher.mts";
-import { mailReady, sendeMail, protokoll } from "./mail.mts";
+import { datevMailReady as mailReady, sendeDatevMail as sendeMail, protokoll } from "./mail.mts";
 import { versandLog } from "./rechnungen.mts";
 
 const partKey = (id: string, n: number) => (n === 0 ? id : `${id}/p${n}`);

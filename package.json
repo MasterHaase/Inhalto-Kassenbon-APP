@@ -12,6 +12,7 @@
     "@netlify/blobs": "^11.1.12",
     "@netlify/database": "^2.0.4",
     "@netlify/functions": "^6.1.2",
+    "nodemailer": "^6.9.16",
     "pdf-lib": "^1.17.1",
     "web-push": "^3.6.7"
   },
