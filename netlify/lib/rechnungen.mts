@@ -39,7 +39,9 @@ export async function versandLog(tenant: string, e: { beleg_id: string | null; a
     VALUES (${tenant}, ${e.beleg_id}, ${e.art}, ${e.an.slice(0, 200)}, ${e.datei?.slice(0, 200) || null}, ${e.ok}, ${(e.info || "").slice(0, 300)}, ${e.belegdatum || null}, ${e.name?.slice(0, 80) || null}, ${e.betrag ?? null})`;
 }
 
-async function einstellungen(tenant: string) {
+export const EMPFANG_ORDNER = "Empfangsadresse"; // mail.ordner bei Rechnungen, die an die Empfangsadresse der Firma kamen
+
+export async function einstellungenLesen(tenant: string) {
   const rows = await dbx().sql`SELECT id, data FROM docs WHERE tenant_id = ${tenant} AND col = 'einstellungen' AND id IN ('datev', 'lieferanten') AND NOT deleted`;
   const datev = rows.find((r: any) => r.id === "datev")?.data || {}, lief = rows.find((r: any) => r.id === "lieferanten")?.data || {};
   return { skr: datev.skr === "SKR04" ? "SKR04" : "SKR03", lief: lief as Record<string, any> };
@@ -73,10 +75,10 @@ function belegDaten(r: Rechnung, x: { fileId: string; type: string; name: string
   };
 }
 
-type Lauf = { neu: number; doppelt: number; uebersprungen: number; fehler: number; mails: number; gesendet: number; meldungen: string[] };
+export type Lauf = { neu: number; doppelt: number; uebersprungen: number; fehler: number; mails: number; gesendet: number; meldungen: string[] };
 
 // Eine Datei verarbeiten: Duplikat prüfen, speichern, lesen, Beleg anlegen
-async function datei(tenant: string, cfg: any, data: Uint8Array, name: string, m: any, ordner: string, ein: Awaited<ReturnType<typeof einstellungen>>, lauf: Lauf): Promise<"ok" | "nochmal"> {
+export async function datei(tenant: string, cfg: any, data: Uint8Array, name: string, m: any, ordner: string, ein: Awaited<ReturnType<typeof einstellungenLesen>>, lauf: Lauf): Promise<"ok" | "nochmal"> {
   const db = dbx(); const typ = art(data); if (!typ || data.length > MAX_DATEI) { lauf.uebersprungen++; return "ok"; }
   const h = sha(data);
   if ((await db.sql`SELECT 1 FROM postfach_datei WHERE tenant_id = ${tenant} AND sha256 = ${h}`).length) { lauf.doppelt++; return "ok"; }
@@ -111,7 +113,7 @@ export async function abrufen(tenant: string, budgetMs: number, lauf: Lauf) {
   const rt = unseal(cfg.refresh_enc); if (!rt) throw new GraphFehler("Die Verbindung zum Postfach ist ungültig. Bitte neu verbinden.", 0, true);
   const tok = await erneuern(rt);
   if (tok.refresh && tok.refresh !== rt) await db.sql`UPDATE postfach SET refresh_enc = ${seal(tok.refresh)} WHERE tenant_id = ${tenant}`;
-  const b = basis(cfg.mailbox, cfg.konto), ein = await einstellungen(tenant);
+  const b = basis(cfg.mailbox, cfg.konto), ein = await einstellungenLesen(tenant);
   const stand = { ...(cfg.stand || {}) } as Record<string, string>;
   const fertig = new Set<string>();
   for (const name of String(cfg.ordner || "").split(",").map((s: string) => s.trim()).filter(Boolean).slice(0, 5)) {
@@ -172,11 +174,15 @@ export function sendeSperre(d: any, cfg: any): string | null {
 export async function rechnungenSenden(tenant: string, budgetMs: number, lauf: Lauf) {
   const db = dbx(), t0 = Date.now();
   const cfg = (await db.sql`SELECT * FROM postfach WHERE tenant_id = ${tenant}`)[0];
-  if (!cfg?.datev_email || !cfg.senden_ab) return;
+  // Versand ist je Weg eigens freigegeben: Postfach über „App sendet ab“, Empfangsadresse über ihren Schalter „an DATEV senden“
+  const emp = (await db.sql`SELECT senden FROM empfang WHERE tenant_id = ${tenant}`)[0];
+  if (!cfg?.datev_email || (!cfg.senden_ab && !emp?.senden)) return;
   if (!mailReady()) { lauf.meldungen.push("E-Mail-Versand (Brevo) nicht eingerichtet: Rechnungen warten."); return; }
+  const sperre = (x: any) => x?.mail?.ordner === EMPFANG_ORDNER ? (emp?.senden ? sendeSperre(x, cfg) : "Versand an DATEV ist für die Empfangsadresse ausgeschaltet")
+    : cfg.senden_ab ? sendeSperre(x, cfg) : "Versand an DATEV ist für das Postfach ausgeschaltet";
   const docs = await db.sql`SELECT id, data FROM docs WHERE tenant_id = ${tenant} AND col = 'belege' AND NOT deleted AND data->>'belegtyp' = 'rechnung' AND data->'datev'->>'status' = 'wartet' ORDER BY created_at LIMIT 200`;
-  const zuSenden = docs.filter((d: any) => !sendeSperre(d.data, cfg));
-  for (const d of docs) { const g = sendeSperre(d.data, cfg); if (g && g !== d.data?.datev?.info) await patchBeleg(tenant, d.id, { datev: { status: "wartet", info: g } }); }
+  const zuSenden = docs.filter((d: any) => !sperre(d.data));
+  for (const d of docs) { const g = sperre(d.data); if (g && g !== d.data?.datev?.info) await patchBeleg(tenant, d.id, { datev: { status: "wartet", info: g } }); }
   for (const d of zuSenden) {
     if (Date.now() - t0 > budgetMs) break;
     const x = d.data;

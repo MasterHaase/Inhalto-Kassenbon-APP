@@ -231,6 +231,7 @@ dialog::backdrop{background:rgba(10,20,16,.55)}
 .zre{display:none} .reMode .zre{display:block} .reMode [data-k=bereich],.reMode [data-z=privatkarte],.reMode #fNeuKarteBox{display:none!important} .reOnly{display:none} .reMode .reOnly{display:flex} .reMode label.reOnly{display:flex;gap:8px;align-items:center}
 .pdfpg{display:block;max-width:100%;height:auto;margin:0 auto 8px;background:#fff;border-radius:6px}
 .prtab{width:100%;border-collapse:collapse;font-size:13px} .prtab th,.prtab td{padding:6px 4px;border-bottom:1px solid var(--line,#ddd);text-align:left;vertical-align:top} .prtab td.r{text-align:right;white-space:nowrap} .prwrap{max-height:50vh;overflow:auto;flex-shrink:0} .prtab th.r{text-align:right}
+.emadr{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0 10px} .emadr code{font-size:1rem;padding:6px 10px;border-radius:8px;background:rgba(127,127,127,.12);word-break:break-all} .emh{margin:14px 0 6px;font-size:.95rem}
 </style>
 
 <div class="wrap">
@@ -354,7 +355,7 @@ dialog::backdrop{background:rgba(10,20,16,.55)}
     <p class="status" id="exStatus"></p>
     <div class="exnew" id="exMailBox" hidden><button class="btn primary" type="button" id="exSend" hidden>Jetzt per E-Mail senden</button><button class="btn" type="button" id="exMail">E-Mail-Entwurf für Outlook (.eml)</button><label><input type="checkbox" id="exMailImgs" checked> Belegbilder mitschicken (verkleinert)</label><span class="hint" id="exMailTxt" style="margin:0;flex-basis:100%"></span></div>
     <p class="exinfo" id="exInfo"><span id="exInfoTxt"></span><button class="btn small ghost" type="button" id="exMarkAll">Alle als exportiert markieren</button></p>
-    <button class="btn small" type="button" id="btnDatev">DATEV-Einstellungen (Kontenrahmen, Konten, Berater-Nr.)</button> <button class="btn small" type="button" id="btnKbApi">Kassenbuch-Schnittstelle (API)</button> <button class="btn small" type="button" id="btnDvUp">Belege an DATEV (Kasse, Karte, Bank)</button> <button class="btn small" type="button" id="btnPf">Rechnungen aus dem Postfach</button> <button class="btn small" type="button" id="btnPr">Versand-Protokoll</button>
+    <button class="btn small" type="button" id="btnDatev">DATEV-Einstellungen (Kontenrahmen, Konten, Berater-Nr.)</button> <button class="btn small" type="button" id="btnKbApi">Kassenbuch-Schnittstelle (API)</button> <button class="btn small" type="button" id="btnDvUp">Belege an DATEV (Kasse, Karte, Bank)</button> <button class="btn small" type="button" id="btnPf">Rechnungen aus dem Postfach</button> <button class="btn small" type="button" id="btnEm">Empfangsadresse für Rechnungen</button> <button class="btn small" type="button" id="btnPr">Versand-Protokoll</button>
     <button class="btn small ghost" type="button" id="btnBildPruef">Bilder prüfen</button> <button class="btn small ghost" type="button" id="btnBildZu">Alte Bilder zuordnen</button> <button class="btn small ghost" type="button" id="btnNtSam">Alte Bar-Bons nachtragen</button><pre class="hint" id="bildPruef" hidden style="white-space:pre-wrap;user-select:all"></pre>
     <p class="notice">Hinweis: Diese App bereitet Belege für DATEV vor. Sie ist selbst kein GoBD-konformes Kassenbuch. Das Kassenbuch wird in der Hotelsoftware geführt. Belegnummern werden beim Export je Monat nach Datum vergeben. Nachgereichte Belege bekommen danach die nächste freie Nummer, bereits exportierte behalten ihre.</p>
   </section>
@@ -584,6 +585,28 @@ Erwartete Antwort: HTTP 2xx. Beim Test ist "test": true und "buchungen" leer.</p
     <div class="dfoot"><button class="btn ghost" type="button" id="pfVerb">Mit Microsoft verbinden</button><button class="btn ghost" type="button" id="pfJetzt">Jetzt abrufen</button><button class="btn ghost" type="button" id="pfTrennen" hidden>Trennen</button><span class="sp"></span><button class="btn primary" type="button" id="pfSave">Speichern</button></div>
   </div>
 </dialog>
+<dialog id="emdlg">
+  <div class="dlg">
+    <div class="dhead"><h3>Empfangsadresse für Rechnungen</h3><button class="iconbtn" type="button" id="emClose" aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="dbody">
+      <p class="hint">Deine Firma bekommt eine eigene E-Mail-Adresse für Rechnungen. Trage sie in Portalen (z. B. Booking.com, trivago, Expedia, Amazon Business) und bei Lieferanten als Rechnungsadresse ein oder leite Rechnungen dorthin weiter. Die App liest die PDF-Rechnungen aus, legt sie als Beleg „Rechnung“ an (nie im Kassenbuch) und schickt sie, wenn eingeschaltet, einmal an DATEV Rechnungseingang. Doppelte Rechnungen erkennt die App.</p>
+      <p class="hint" id="emStatus"></p>
+      <div class="emadr" id="emAdrBox" hidden><code id="emAdr"></code> <button class="btn small" type="button" id="emCopy">Kopieren</button></div>
+      <div class="form">
+        <div class="fld"><label for="emAktiv">Empfangsadresse</label><select id="emAktiv"><option value="1">Ein: Mails werden gelesen</option><option value="0">Aus: Mails werden verworfen</option></select></div>
+        <div class="fld"><label for="emSenden">An DATEV Rechnungseingang senden</label><select id="emSenden"><option value="0">Nein, nur in der App anlegen</option><option value="1">Ja, automatisch senden</option></select></div>
+        <div class="fld full"><label for="emModus">Wann senden</label><select id="emModus"><option value="auto">Automatisch, nur Unsicheres wartet auf Prüfung</option><option value="pruefen">Erst nachdem ich die Rechnung geprüft habe</option></select></div>
+        <div class="fld full"><label for="emDatev">DATEV-Upload-Adresse Rechnungseingang</label><input id="emDatev" type="email" placeholder="…@uploadmail.datev.de"></div>
+        <div class="fld full"><label for="emNur">Nur Mails von diesen Absendern lesen (leer = alle; Adresse oder Domain, eine je Zeile)</label><textarea id="emNur" rows="3" placeholder="booking.com&#10;trivago.com"></textarea></div>
+      </div>
+      <p class="hint">Die DATEV-Adresse und „Wann senden“ gelten auch für die Rechnungen aus dem Postfach. Absender auf der Liste „nie an DATEV“ (im Fenster „Rechnungen aus dem Postfach“) gehen auch von hier nie an DATEV.</p>
+      <p class="hint" id="emMsg" hidden></p>
+      <h4 class="emh">Zuletzt eingegangen</h4>
+      <div class="prwrap"><table class="prtab"><thead><tr><th>Eingang</th><th>Von / Betreff</th><th>Ergebnis</th></tr></thead><tbody id="emBody"></tbody></table></div>
+    </div>
+    <div class="dfoot"><button class="btn ghost" type="button" id="emNeu">Neue Adresse</button><button class="btn ghost" type="button" id="emJetzt">Jetzt verarbeiten</button><span class="sp"></span><button class="btn primary" type="button" id="emSave">Speichern</button></div>
+  </div>
+</dialog>
 <dialog id="prdlg">
   <div class="dlg">
     <div class="dhead"><h3>Versand-Protokoll DATEV</h3><button class="iconbtn" type="button" id="prClose" aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
@@ -592,7 +615,7 @@ Erwartete Antwort: HTTP 2xx. Beim Test ist "test": true und "buchungen" leer.</p
       <div class="form">
         <div class="fld"><label for="prVon">Von</label><input id="prVon" type="date"></div>
         <div class="fld"><label for="prBis">Bis</label><input id="prBis" type="date"></div>
-        <div class="fld full"><label for="prArt">Art</label><select id="prArt"><option value="">Alle</option><option value="kasse">Kasse (Belegbilder)</option><option value="rechnung">Rechnungen aus dem Postfach</option><option value="bank">Karten- und Bankbelege</option></select></div>
+        <div class="fld full"><label for="prArt">Art</label><select id="prArt"><option value="">Alle</option><option value="kasse">Kasse (Belegbilder)</option><option value="rechnung">Rechnungen (Postfach und Empfangsadresse)</option><option value="bank">Karten- und Bankbelege</option></select></div>
       </div>
       <p class="hint" id="prSum"></p>
       <div class="prwrap"><table class="prtab"><thead><tr><th>Gesendet</th><th>Beleg</th><th>Art</th><th class="r">Betrag</th><th>Ergebnis</th></tr></thead><tbody id="prBody"></tbody></table></div>
@@ -2232,6 +2255,35 @@ $("#pfJetzt").onclick=async()=>{ try { await pfSpeichern(); const r=await fetch(
 { const q=new URLSearchParams(location.search).get("postfach"); if (q){ history.replaceState(null,"",location.pathname);
   const T={ok:"Postfach verbunden. Die App holt die Rechnungen jetzt stündlich.", abgelehnt:"Die Anmeldung bei Microsoft wurde abgebrochen.", keinzugriff:"Verbunden, aber kein Zugriff auf das Postfach. Bitte Adresse und Freigabe prüfen.", ungueltig:"Die Anmeldung ist abgelaufen. Bitte nochmal verbinden.", anmelden:"Bitte zuerst in der App anmelden und dann nochmal verbinden."};
   setTimeout(()=>{ toast(T[q]||"Verbinden fehlgeschlagen. Bitte nochmal versuchen."); $("#btnPf").click(); if (q==="ok") fetch("/api/postfach/abrufen",{method:"POST"}).catch(()=>{}); }, 800); } }
+
+/* ---------- Empfangsadresse für Rechnungen (je Firma) ---------- */
+const emdlg=$("#emdlg");
+const emMsg=(t)=>{ const m=$("#emMsg"); m.textContent=t||""; m.hidden=!t; };
+const EM_ST={neu:"wartet", fehler:"wird erneut versucht", fertig:"fertig", ohne_anhang:"keine PDF", abgelehnt:"abgelehnt", spam:"Spam", limit:"zu viele Mails"};
+async function emLaden(){ const r=await fetch("/api/empfang/info"); const j=await r.json(); if(!r.ok) throw new Error(j.error||r.status);
+  $("#emAdrBox").hidden=!j.adresse; $("#emAdr").textContent=j.adresse||"";
+  $("#emAktiv").value=j.aktiv?"1":"0"; $("#emSenden").value=j.senden?"1":"0"; $("#emModus").value=j.modus||"auto"; $("#emDatev").value=j.datev_email||""; $("#emNur").value=j.nur_absender||"";
+  const st=[]; if (!j.eingerichtet) st.push(`Der Mail-Empfang ist auf dem Server noch nicht eingerichtet (Brevo und Netlify-Variable EINGANG_GEHEIMNIS). Bis dahin kommen keine Mails an.`);
+  st.push(j.adresse ? (j.aktiv ? "Deine Adresse ist aktiv." : "Deine Adresse ist ausgeschaltet.") : "Noch keine Adresse: Mit „Speichern“ legt die App sie an.");
+  if (j.senden && !j.mail) st.push("Hinweis: Der Versand an DATEV ist noch nicht eingerichtet, Rechnungen warten so lange.");
+  if (j.laeuft) st.push("Verarbeitung läuft gerade …"); else if (j.zuletzt) st.push(`Zuletzt ${fmtTs(Date.parse(j.zuletzt))}: ${j.letzter_status||""}`);
+  $("#emStatus").textContent=st.join(" ");
+  const tb=$("#emBody"); tb.innerHTML="";
+  for (const m of j.mails||[]){ const tr=document.createElement("tr");
+    const z=[fmtTs(Date.parse(m.eingang)), (m.absender||"?")+(m.betreff?" · "+m.betreff:""), (EM_ST[m.status]||m.status)+(m.info?": "+m.info:"")];
+    for (const t of z){ const td=document.createElement("td"); td.textContent=t; tr.appendChild(td); } tb.appendChild(tr); }
+  if (!(j.mails||[]).length){ const tr=document.createElement("tr"), td=document.createElement("td"); td.colSpan=3; td.textContent="Noch keine Mails eingegangen."; tr.appendChild(td); tb.appendChild(tr); }
+  for (const id of ["#emSave","#emNeu"]) $(id).disabled=!j.darfAendern; $("#emJetzt").hidden=!j.adresse; if (!j.darfAendern) emMsg("Nur der Inhaber kann diese Einstellungen ändern."); }
+async function emSpeichern(){ const body={aktiv:$("#emAktiv").value==="1", senden:$("#emSenden").value==="1", modus:$("#emModus").value, datev_email:$("#emDatev").value.trim(), nur_absender:$("#emNur").value};
+  const r=await fetch("/api/empfang/einstellungen",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)}); const j=await r.json(); if(!r.ok) throw new Error(j.error||r.status); return j; }
+$("#btnEm").onclick=async()=>{ emMsg(""); emdlg.showModal(); try { await emLaden(); } catch(e){ emMsg("Konnte nicht geladen werden: "+(e?.message||e)); } };
+$("#emClose").onclick=()=>emdlg.close();
+$("#emSave").onclick=async()=>{ try { const j=await emSpeichern(); await emLaden(); emMsg("Gespeichert. Deine Adresse: "+j.adresse); } catch(e){ emMsg(e?.message||String(e)); } };
+$("#emCopy").onclick=async()=>{ try { await navigator.clipboard.writeText($("#emAdr").textContent); toast("Adresse kopiert."); } catch { toast("Kopieren nicht möglich, bitte von Hand markieren."); } };
+$("#emNeu").onclick=async()=>{ const b=$("#emNeu"); if (!b.classList.contains("armed")){ b.classList.add("armed"); b.textContent="Alte Adresse wirklich abschalten?"; return; } b.classList.remove("armed"); b.textContent="Neue Adresse";
+  try { const r=await fetch("/api/empfang/neu",{method:"POST"}); const j=await r.json(); if(!r.ok) throw new Error(j.error||r.status); await emLaden(); emMsg("Neue Adresse: "+j.adresse+". Die alte nimmt keine Mails mehr an. Bitte in den Portalen ändern."); } catch(e){ emMsg(e?.message||String(e)); } };
+$("#emJetzt").onclick=async()=>{ try { const r=await fetch("/api/empfang/verarbeiten",{method:"POST"}); const j=await r.json(); if(!r.ok) throw new Error(j.error||r.status);
+    emMsg("Verarbeitung läuft im Hintergrund. Neue Rechnungen erscheinen in den nächsten Minuten in der Liste (Filter „Rechnungen“)."); } catch(e){ emMsg(e?.message||String(e)); } };
 
 /* ---------- Versand-Protokoll ---------- */
 const prdlg=$("#prdlg"); let prDaten=[];

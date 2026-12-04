@@ -21,7 +21,7 @@ h1{font-size:1.5rem;margin:0 0 6px} h2{font-size:1.1rem;margin:24px 0 6px} a{col
 <h2>2. Welche Daten wir verarbeiten</h2>
 <ul>
 <li><b>Konto:</b> Firmenname, Name, E-Mail-Adresse, Passwort (nur als verschlüsselter Hashwert), Zeitpunkt der letzten Anmeldung.</li>
-<li><b>Belege:</b> hochgeladene Bilder und PDFs sowie die daraus ausgelesenen Angaben (z. B. Händler, Datum, Beträge, Steuersätze, die letzten vier Ziffern einer Karte).</li>
+<li><b>Belege:</b> hochgeladene Bilder und PDFs, Rechnungen, die an die Empfangsadresse der Firma geschickt werden (mit Absender, Betreff und Eingangszeit der Mail), sowie die daraus ausgelesenen Angaben (z. B. Händler, Datum, Beträge, Steuersätze, die letzten vier Ziffern einer Karte).</li>
 <li><b>Zahlung:</b> Rechnungsanschrift, ggf. USt-IdNr., Zahlungsstatus. Kartendaten oder Kontodaten erhalten wir nicht, diese verarbeitet Stripe.</li>
 <li><b>Technik:</b> IP-Adresse und Zeitpunkt von Anfragen in Server-Protokollen, ein technisch notwendiges Anmelde-Cookie. Es gibt kein Tracking und keine Werbe-Cookies.</li>
 </ul>
@@ -32,6 +32,7 @@ h1{font-size:1.5rem;margin:0 0 6px} h2{font-size:1.1rem;margin:24px 0 6px} a{col
 <li><b>Netlify, Inc.</b> (USA): Hosting, Datenbank und Dateispeicher.</li>
 <li><b>Anthropic PBC</b> (USA): automatisches Auslesen der Belegbilder (KI). Die Bilder werden nur zum Auslesen übermittelt und laut Anbieter nicht zum Training verwendet.</li>
 <li><b>Stripe Payments Europe Ltd.</b> (Irland): Zahlungsabwicklung und Rechnungen.</li>
+<li><b>Brevo (Sendinblue SAS)</b> (Frankreich): Versand von E-Mails der App und Empfang von Rechnungs-Mails an die Empfangsadresse der Firma (…@belege.inhalto.de). Empfangene Mails werden nur zum Auslesen der Rechnung verarbeitet.</li>
 </ul>
 <p>Bei Übermittlungen in die USA stützen wir uns auf das EU-US Data Privacy Framework bzw. EU-Standardvertragsklauseln.</p>
 <h2>5. Speicherdauer</h2>
