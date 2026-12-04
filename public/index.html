@@ -354,7 +354,7 @@ dialog::backdrop{background:rgba(10,20,16,.55)}
     <p class="status" id="exStatus"></p>
     <div class="exnew" id="exMailBox" hidden><button class="btn primary" type="button" id="exSend" hidden>Jetzt per E-Mail senden</button><button class="btn" type="button" id="exMail">E-Mail-Entwurf für Outlook (.eml)</button><label><input type="checkbox" id="exMailImgs" checked> Belegbilder mitschicken (verkleinert)</label><span class="hint" id="exMailTxt" style="margin:0;flex-basis:100%"></span></div>
     <p class="exinfo" id="exInfo"><span id="exInfoTxt"></span><button class="btn small ghost" type="button" id="exMarkAll">Alle als exportiert markieren</button></p>
-    <button class="btn small" type="button" id="btnDatev">DATEV-Einstellungen (Kontenrahmen, Konten, Berater-Nr.)</button> <button class="btn small" type="button" id="btnKbApi">Kassenbuch-Schnittstelle (API)</button> <button class="btn small" type="button" id="btnDvUp">Belegbilder Kasse an DATEV</button> <button class="btn small" type="button" id="btnPf">Rechnungen aus dem Postfach</button> <button class="btn small" type="button" id="btnPr">Versand-Protokoll</button>
+    <button class="btn small" type="button" id="btnDatev">DATEV-Einstellungen (Kontenrahmen, Konten, Berater-Nr.)</button> <button class="btn small" type="button" id="btnKbApi">Kassenbuch-Schnittstelle (API)</button> <button class="btn small" type="button" id="btnDvUp">Belege an DATEV (Kasse, Karte, Bank)</button> <button class="btn small" type="button" id="btnPf">Rechnungen aus dem Postfach</button> <button class="btn small" type="button" id="btnPr">Versand-Protokoll</button>
     <button class="btn small ghost" type="button" id="btnBildPruef">Bilder prüfen</button> <button class="btn small ghost" type="button" id="btnBildZu">Alte Bilder zuordnen</button> <button class="btn small ghost" type="button" id="btnNtSam">Alte Bar-Bons nachtragen</button><pre class="hint" id="bildPruef" hidden style="white-space:pre-wrap;user-select:all"></pre>
     <p class="notice">Hinweis: Diese App bereitet Belege für DATEV vor. Sie ist selbst kein GoBD-konformes Kassenbuch. Das Kassenbuch wird in der Hotelsoftware geführt. Belegnummern werden beim Export je Monat nach Datum vergeben. Nachgereichte Belege bekommen danach die nächste freie Nummer, bereits exportierte behalten ihre.</p>
   </section>
@@ -536,18 +536,21 @@ Erwartete Antwort: HTTP 2xx. Beim Test ist "test": true und "buchungen" leer.</p
 </dialog>
 <dialog id="dvdlg">
   <div class="dlg">
-    <div class="dhead"><h3>Belegbilder Kasse an DATEV</h3><button class="iconbtn" type="button" id="dvClose" aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="dhead"><h3>Belege an DATEV (Kasse, Karte, Bank)</h3><button class="iconbtn" type="button" id="dvClose" aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
     <div class="dbody">
-      <p class="hint">Die App schickt die Bilder der Kassenbelege an deine DATEV-Upload-Adresse für den Belegtyp Kasse. Jeder Beleg wird eine Datei (mehrseitige Bons als PDF) und geht nur einmal raus. Buchungen werden nicht gesendet, nur die Bilder. Es gehen nur geprüfte Belege raus.</p>
-      <p class="hint">Die Adresse findest du in DATEV Unternehmen online unter Belege → Belege hochladen → per E-Mail (Belegtyp Kasse).</p>
+      <p class="hint">Die App schickt die Bilder der Kassenbelege an deine DATEV-Upload-Adresse für den Belegtyp Kasse, und die Karten- und Bankbelege an die Adresse für Rechnungseingang. Jeder Beleg wird eine Datei (mehrseitige Bons als PDF) und geht nur einmal raus. Buchungen werden nicht gesendet, nur die Bilder. Es gehen nur geprüfte Belege raus.</p>
+      <p class="hint">Die Adressen findest du in DATEV Unternehmen online unter Belege → Belege hochladen → per E-Mail, je eine für den Belegtyp Kasse und für Rechnungseingang.</p>
       <div class="form">
         <div class="fld" style="grid-column:1/-1"><label for="dvEmail">DATEV-Upload-Adresse Kasse</label><input id="dvEmail" type="email" placeholder="…@uploadmail.datev.de"></div>
         <div class="fld"><label for="dvModus">Senden</label><select id="dvModus"><option value="aus">Aus</option><option value="taeglich">Täglich automatisch</option><option value="woechentlich">Wöchentlich automatisch</option><option value="monatlich">Monatlich automatisch</option><option value="manuell">Nur von Hand</option></select></div>
         <div class="fld" id="dvTagBox"><label for="dvTag">Wochentag</label><select id="dvTag"><option value="1">Montag</option><option value="2">Dienstag</option><option value="3">Mittwoch</option><option value="4">Donnerstag</option><option value="5">Freitag</option><option value="6">Samstag</option><option value="7">Sonntag</option></select></div>
         <div class="fld" id="dvMTagBox"><label for="dvMTag">Tag im Monat</label><select id="dvMTag"></select></div>
         <div class="fld" id="dvStundeBox"><label for="dvStunde">Uhrzeit</label><select id="dvStunde"></select></div>
-        <div class="fld"><label for="dvAb">Belege ab Datum</label><input id="dvAb" type="date"></div>
+        <div class="fld"><label for="dvAb">Kassenbelege ab Datum</label><input id="dvAb" type="date"></div>
+        <div class="fld" style="grid-column:1/-1;margin-top:6px"><label for="dvBankEmail">DATEV-Upload-Adresse Rechnungseingang (für Karten- und Bankbelege)</label><input id="dvBankEmail" type="email" placeholder="…@uploadmail.datev.de (leer = Karten- und Bankbelege nicht senden)"></div>
+        <div class="fld"><label for="dvBankAb">Karten- und Bankbelege ab Datum</label><input id="dvBankAb" type="date"></div>
       </div>
+      <p class="hint">Karten- und Bankbelege sind alle geprüften Geschäftsbelege, die nicht bar bezahlt wurden: EC-Karte, Kreditkarte, Überweisung, Lastschrift, PayPal. Sie gehen an die Adresse für den Belegtyp <b>Rechnungseingang</b>, nicht an die Kasse. Privatbelege gehen nie raus. Rechnungen aus dem Postfach haben ihren eigenen Weg (Rechnungen aus dem Postfach) und werden hier nicht noch einmal geschickt.</p>
       <p class="hint">Automatisch geht jeweils alles raus, was seit dem letzten Mal neu und geprüft ist. Monatlich am 1. heißt also: der ganze Vormonat. „Belege ab Datum“: Ältere Bons, die du schon selbst bei DATEV hochgeladen hast, werden so nicht doppelt geschickt.</p>
       <p class="hint" id="dvInfo"></p>
       <p class="hint" id="dvMsg" hidden></p>
@@ -584,7 +587,7 @@ Erwartete Antwort: HTTP 2xx. Beim Test ist "test": true und "buchungen" leer.</p
       <div class="form">
         <div class="fld"><label for="prVon">Von</label><input id="prVon" type="date"></div>
         <div class="fld"><label for="prBis">Bis</label><input id="prBis" type="date"></div>
-        <div class="fld full"><label for="prArt">Art</label><select id="prArt"><option value="">Alle</option><option value="kasse">Kasse (Belegbilder)</option><option value="rechnung">Rechnungseingang</option></select></div>
+        <div class="fld full"><label for="prArt">Art</label><select id="prArt"><option value="">Alle</option><option value="kasse">Kasse (Belegbilder)</option><option value="rechnung">Rechnungen aus dem Postfach</option><option value="bank">Karten- und Bankbelege</option></select></div>
       </div>
       <p class="hint" id="prSum"></p>
       <div class="prwrap"><table class="prtab"><thead><tr><th>Gesendet</th><th>Beleg</th><th>Art</th><th class="r">Betrag</th><th>Ergebnis</th></tr></thead><tbody id="prBody"></tbody></table></div>
@@ -1237,7 +1240,7 @@ function render(){
     if (b.buchungsdatum) s.append(pill("Nachtrag, gebucht am "+fmtD(b.buchungsdatum),"warn"));
     if (istRe(b)){ s.append(pill(b.dokumentart==="gutschrift"?"Gutschrift":"Rechnung","dig")); const ds=b.datev?.status;
       s.append(ds==="gesendet" ? pill("an DATEV ✓ "+(b.datev.am?fmtD(b.datev.am.slice(0,10)):""),"dig") : ds==="bereits" ? pill("schon in DATEV","dig") : ds==="nein" || b.datevNein ? pill("nicht an DATEV","pe") : pill("DATEV wartet","warn")); }
-    else if (b.datevKasse) s.append(pill("an DATEV ✓ "+fmtD(String(b.datevKasse.am||"").slice(0,10)),"dig"));
+    else if (b.datevKasse || b.datevBank) s.append(pill("an DATEV ✓ "+fmtD(String((b.datevKasse||b.datevBank).am||"").slice(0,10)),"dig"));
     if (isNeu(b)) s.append(pill("Neu","neu"));
     else if (b.exportiert && b.nachExportGeaendert) s.append(pill("nach Export geändert","warn"));
     if (cardUnknown(b)) s.append(pill(b.karteEnd ? "Karte unbekannt" : "Karte zuordnen","warn"));
@@ -1275,7 +1278,7 @@ function openDlg(id){
   $("#fFaellig").value=b.faellig||""; $("#fKonto").value=b.konto||""; $("#fKred").value=b.kreditor||""; $("#fDvNein").checked=!!b.datevNein; $("#fMerk").checked=true;
   $("#fKonto").placeholder = "sonst " + (kto(aufwandKonto(b.kategorie||"Sonstige Betriebskosten"))||"nach Kategorie");
   $("#fDvNeinBox").hidden = !re || ["gesendet","bereits"].includes(b.datev?.status);
-  { const dd=$("#dDatev"), t = re ? datevText(b) : b.datevKasse ? `An DATEV (Kasse) gesendet am ${fmtTs(Date.parse(b.datevKasse.am))} an ${b.datevKasse.an}.` : ""; dd.textContent=t; dd.hidden=!t; }
+  { const dd=$("#dDatev"), t = re ? datevText(b) : b.datevKasse ? `An DATEV (Kasse) gesendet am ${fmtTs(Date.parse(b.datevKasse.am))} an ${b.datevKasse.an}.` : b.datevBank ? `An DATEV (Rechnungseingang) gesendet am ${fmtTs(Date.parse(b.datevBank.am))} an ${b.datevBank.an}.` : ""; dd.textContent=t; dd.hidden=!t; }
   im.onclick=()=>im.classList.toggle("zoom");
   renderPos(b);
   $("#fDatum").value=b.datum||""; $("#fBetrag").value=fmtN(b.betrag); $("#fHaendler").value=b.haendler||""; fillKat(b.kategorie||b.beschreibung||""); $("#fArt").value=b.artikel||"";
@@ -2110,6 +2113,9 @@ const kaMsg=(t)=>{ const m=$("#kaMsg"); m.textContent=t; m.hidden=!t; };
 function kaAuthSicht(){ const a=$("#kaAuth").value; $("#kaAuthNameBox").hidden=!(a==="header"||a==="basic"); $("#kaGeheimBox").hidden=a==="keine";
   $("#kaAuthNameLbl").textContent=a==="basic"?"Benutzer":"Header-Name"; $("#kaAuthName").placeholder=a==="basic"?"":"X-API-Key"; $("#kaGeheimLbl").textContent=a==="basic"?"Passwort":"Schlüssel"; }
 $("#kaAuth").onchange=kaAuthSicht;
+// Karten- und Bankbeleg fürs Geschäft (nicht Kasse, keine Rechnung aus dem Postfach, nicht privat)
+const bankBeleg = (b, auchUngeprueft=false) => !istRe(b) && b.bereich==="geschaeft" && !imKassenbuch(b) && !ausKasse(b) && b.zahlart && b.zahlart!=="unbekannt" && b.datum && b.status!=="lesen" && (auchUngeprueft || !needsCheck(b));
+const bankListe = m => belege.filter(b=>b.monat===m && bankBeleg(b)).map(b=>({belegId:b.id, datum:b.datum, zahlart:b.zahlart}));
 function kaBuchungen(nurGeprueft=false){ const kb=kbList(numbered()).filter(b=>!nurGeprueft || !needsCheck(b)); const {tot}=kbRows(kb); const out=[];
   for (const b of kb) for (const z of kbZeilen(b)) out.push({id:`${b.id}|${curM}|${z.art}`, datum:b.datum||null, belegNr:b.nr||null, bonNr:b.belegnummer||null, haendler:b.haendler||"", art:z.art, text:z.kat||"", konto:z.konto||null, gegenkonto:z.gegen||null, betrag:z.brutto, zahlart:b.zahlart||null, belegId:b.id,
     kontierung:kontRows(b).map(r=>({konto:r.konto||null, satz:r.satz??null, betrag:r.brutto, kategorie:r.kat||""}))});
@@ -2143,7 +2149,7 @@ let kaStandT=null, kaStandLetzt="", kaStandNoetig=true;
 function kaStandMerken(sofort=false){ clearTimeout(kaStandT); kaStandT=setTimeout(async()=>{
   if (!kaStandNoetig && !sofort) return; if (!Array.isArray(belege) || !belege.length) return;
   const d=new Date(), akt=d.toISOString().slice(0,7), vd=new Date(d.getFullYear(), d.getMonth()-1, 15), vor=`${vd.getFullYear()}-${String(vd.getMonth()+1).padStart(2,"0")}`;
-  const save0=curM, monate={}; try { for (const m of [vor, akt]){ curM=m; monate[m]=kaBuchungen(true); } } catch(e){ return; } finally { curM=save0; }
+  const save0=curM, monate={}; try { for (const m of [vor, akt]){ curM=m; monate[m]={...kaBuchungen(true), bank:bankListe(m)}; } } catch(e){ return; } finally { curM=save0; }
   const body=JSON.stringify({monate}); if (body===kaStandLetzt && !sofort) return;
   try { const r=await fetch("/api/kassenbuch/stand",{method:"POST",headers:{"content-type":"application/json"},body}); if (!r.ok) return; const j=await r.json(); kaStandNoetig=!!j.noetig; kaStandLetzt=body; } catch(e){}
 }, sofort?200:15000); }
@@ -2171,17 +2177,24 @@ $("#dvModus").onchange=dvSicht;
 async function dvLaden(){ const r=await fetch("/api/kassenbuch/datev"); dvDaten=await r.json(); if(!r.ok) throw new Error(dvDaten.error||r.status);
   const c=dvDaten.einstellung||{}; $("#dvEmail").value=c.email||""; $("#dvModus").value=c.modus||"aus"; $("#dvStunde").value=String(c.stunde??21); $("#dvTag").value=String(c.wochentag||1); $("#dvMTag").value=String(c.monatstag||1);
   $("#dvAb").value=c.ab_datum||new Date().toISOString().slice(0,8)+"01";
-  for (const id of ["dvEmail","dvModus","dvStunde","dvTag","dvMTag","dvAb","dvSave"]) $("#"+id).disabled=!dvDaten.darfAendern;
-  $("#dvInfo").textContent=(dvDaten.gesendet?`Bisher ${dvDaten.gesendet} Belege an DATEV gesendet. `:"")+(c.letzter_status?`Zuletzt: ${c.letzter_status}. `:"")+(dvDaten.mail?"":"Hinweis: Der E-Mail-Versand (Brevo) ist noch nicht eingerichtet, vorher geht nichts raus.");
-  $("#dvInfo").textContent += " " + dvAufteilung($("#dvAb").value);
+  $("#dvBankEmail").value=c.bank_email||""; $("#dvBankEmail").placeholder = dvDaten.rechnungseingang ? `Vorschlag: ${dvDaten.rechnungseingang} (wie bei den Rechnungen)` : "…@uploadmail.datev.de (leer = Karten- und Bankbelege nicht senden)";
+  if (!c.bank_email && dvDaten.rechnungseingang) $("#dvBankEmail").value=dvDaten.rechnungseingang;
+  $("#dvBankAb").value=c.bank_ab||$("#dvAb").value;
+  for (const id of ["dvEmail","dvModus","dvStunde","dvTag","dvMTag","dvAb","dvBankEmail","dvBankAb","dvSave"]) $("#"+id).disabled=!dvDaten.darfAendern;
+  $("#dvInfo").textContent=(dvDaten.gesendet?`Bisher ${dvDaten.gesendet} Kassenbelege an DATEV gesendet. `:"")+(dvDaten.gesendetBank?`${dvDaten.gesendetBank} Karten- und Bankbelege an Rechnungseingang. `:"")+(c.letzter_status?`Zuletzt: ${c.letzter_status}. `:"")+(dvDaten.mail?"":"Hinweis: Der E-Mail-Versand (Brevo) ist noch nicht eingerichtet, vorher geht nichts raus.");
+  $("#dvInfo").textContent += " " + dvAufteilung($("#dvAb").value, $("#dvBankEmail").value.trim() ? $("#dvBankAb").value : null);
   dvSicht(); }
 // Warum gehen nicht alle Belege an DATEV Kasse? Aufschlüsselung aller Belege in der App
-function dvAufteilung(ab){ const n={vor:0, ohneDatum:0, kasse:0, pruefen:0, karte:0, privat:0, sonst:0, re:0};
-  for (const b of belege){ if (!b.datum){ n.ohneDatum++; continue; } if (ab && b.datum<ab){ n.vor++; continue; }
+function dvAufteilung(ab, bankAb){ const n={vor:0, ohneDatum:0, kasse:0, pruefen:0, karte:0, kartePr:0, karteVor:0, privat:0, sonst:0, re:0};
+  for (const b of belege){ if (!b.datum){ n.ohneDatum++; continue; }
     if (istRe(b)){ n.re++; continue; }
-    if (imKassenbuch(b)){ if (needsCheck(b)) n.pruefen++; else n.kasse++; } else if (b.bereich==="privat" || b._entnahme && !ausKasse(b)) n.privat++; else if (isBank(b.zahlart)) n.karte++; else n.sonst++; }
-  return `Von ${belege.length} Belegen in der App: ${n.kasse} Kasse und geprüft (gehen an DATEV Kasse)` + (n.pruefen?`, ${n.pruefen} Kasse, aber noch zu prüfen (gehen nach dem Prüfen raus)`:"") + (n.karte?`, ${n.karte} EC- oder Kreditkarte (gehören nicht zur Kasse)`:"") +
-    (n.privat?`, ${n.privat} privat`:"") + (n.re?`, ${n.re} Rechnungen aus dem Postfach (eigener Weg: Rechnungseingang)`:"") + (n.sonst?`, ${n.sonst} sonstige oder unbekannte Zahlart`:"") + (n.vor?`, ${n.vor} vor dem Startdatum`:"") + (n.ohneDatum?`, ${n.ohneDatum} ohne Datum`:"") + "."; }
+    if (imKassenbuch(b)){ if (ab && b.datum<ab) n.vor++; else if (needsCheck(b)) n.pruefen++; else n.kasse++; }
+    else if (b.bereich==="privat") n.privat++;
+    else if (bankBeleg(b, true)){ if (!bankAb) n.karte++; else if (b.datum<bankAb) n.karteVor++; else if (needsCheck(b)) n.kartePr++; else n.karte++; }
+    else n.sonst++; }
+  return `Von ${belege.length} Belegen in der App: ${n.kasse} Kasse und geprüft (gehen an DATEV Kasse)` + (n.pruefen?`, ${n.pruefen} Kasse, aber noch zu prüfen (gehen nach dem Prüfen raus)`:"") +
+    (n.karte?(bankAb?`, ${n.karte} Karten- und Bankbelege geprüft (gehen an Rechnungseingang)`:`, ${n.karte} Karten- und Bankbelege (gehen erst raus, wenn die Adresse Rechnungseingang eingetragen ist)`):"") + (n.kartePr?`, ${n.kartePr} Karten- und Bankbelege noch zu prüfen`:"") + (n.karteVor?`, ${n.karteVor} Karten- und Bankbelege vor ihrem Startdatum`:"") +
+    (n.privat?`, ${n.privat} privat`:"") + (n.re?`, ${n.re} Rechnungen aus dem Postfach (eigener Weg: Rechnungseingang)`:"") + (n.sonst?`, ${n.sonst} mit unbekannter Zahlart (bitte prüfen)`:"") + (n.vor?`, ${n.vor} Kassenbelege vor dem Startdatum`:"") + (n.ohneDatum?`, ${n.ohneDatum} ohne Datum`:"") + "."; }
 $("#btnDvUp").onclick=async()=>{ dvMsg(""); dvdlg.showModal(); try { await dvLaden(); } catch(e){ dvMsg("Konnte nicht geladen werden: "+(e?.message||e)); } };
 
 /* ---------- Rechnungen aus dem Postfach ---------- */
@@ -2216,7 +2229,7 @@ $("#pfJetzt").onclick=async()=>{ try { await pfSpeichern(); const r=await fetch(
 
 /* ---------- Versand-Protokoll ---------- */
 const prdlg=$("#prdlg"); let prDaten=[];
-const prArtTxt = a => a==="kasse" ? "Kasse" : a==="rechnung" ? "Rechnungseingang" : a;
+const prArtTxt = a => a==="kasse" ? "Kasse" : a==="rechnung" ? "Rechnungseingang" : a==="bank" ? "Karte/Bank (Rechnungseingang)" : a;
 async function prLaden(){ const q=new URLSearchParams({von:$("#prVon").value, bis:$("#prBis").value, art:$("#prArt").value}); $("#prSum").textContent="Wird geladen …";
   const r=await fetch("/api/postfach/protokoll?"+q); const j=await r.json(); if(!r.ok) throw new Error(j.error||r.status); prDaten=j.eintraege||[];
   const tb=$("#prBody"); tb.replaceChildren();
@@ -2279,20 +2292,21 @@ $("#prPdf").onclick=async()=>{ try { if (!window.jspdf) throw new Error("PDF-Mod
     styles:{fontSize:8, cellPadding:1.4}, headStyles:{fillColor:[15,107,90]}, columnStyles:{4:{halign:"right"}}});
   await save(prName("pdf"), doc.output("arraybuffer")); $("#prSum").textContent+=" PDF bereitgestellt."; } catch(e){ $("#prSum").textContent="PDF fehlgeschlagen: "+(e?.message||e); } };
 $("#dvClose").onclick=()=>dvdlg.close();
-async function dvSpeichern(){ const r=await fetch("/api/kassenbuch/datev",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:$("#dvEmail").value.trim(), modus:$("#dvModus").value, stunde:+$("#dvStunde").value, wochentag:+$("#dvTag").value, monatstag:+$("#dvMTag").value, ab_datum:$("#dvAb").value})});
-  const j=await r.json(); if(!r.ok) throw new Error(j.error||r.status); if ($("#dvEmail").value.trim() && !j.email) throw new Error("Die Adresse ist ungültig."); return j; }
+async function dvSpeichern(){ const r=await fetch("/api/kassenbuch/datev",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:$("#dvEmail").value.trim(), bank_email:$("#dvBankEmail").value.trim(), bank_ab:$("#dvBankAb").value, modus:$("#dvModus").value, stunde:+$("#dvStunde").value, wochentag:+$("#dvTag").value, monatstag:+$("#dvMTag").value, ab_datum:$("#dvAb").value})});
+  const j=await r.json(); if(!r.ok) throw new Error(j.error||r.status); if ($("#dvEmail").value.trim() && !j.email) throw new Error("Die Adresse Kasse ist ungültig."); if ($("#dvBankEmail").value.trim() && !j.bank_email) throw new Error("Die Adresse Rechnungseingang ist ungültig."); return j; }
 // Kassenbuch-Stand aller Monate ab Datum hochladen (Grundlage für den Versand)
-async function dvStandAb(ab){ const ms=[...new Set(belege.map(b=>b.monat).filter(m=>m && m>=String(ab).slice(0,7)))].sort().slice(-24); const save0=curM, monate={};
-  try { for (const m of ms){ curM=m; monate[m]=kaBuchungen(true); } } finally { curM=save0; }
+async function dvStandAb(ab, bankAb){ const ab0=[ab, bankAb].filter(Boolean).sort()[0]||ab; const ms=[...new Set(belege.map(b=>b.monat).filter(m=>m && m>=String(ab0).slice(0,7)))].sort().slice(-24); const save0=curM, monate={};
+  try { for (const m of ms){ curM=m; monate[m]={...kaBuchungen(true), bank:bankListe(m)}; } } finally { curM=save0; }
   if (!ms.length) return; const r=await fetch("/api/kassenbuch/stand",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({monate})}); if (!r.ok) throw new Error("Stand "+r.status); kaStandNoetig=true; }
 $("#dvSave").onclick=async()=>{ const b=$("#dvSave"); b.disabled=true;
-  try { const j=await dvSpeichern(); if (j.modus!=="aus") await dvStandAb(j.ab_datum); dvdlg.close(); const tage=["","Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag","Sonntag"]; toast(j.modus==="taeglich"?`Gespeichert: Belegbilder täglich um ${j.stunde} Uhr an DATEV.`:j.modus==="woechentlich"?`Gespeichert: Belegbilder jeden ${tage[j.wochentag]} um ${j.stunde} Uhr an DATEV.`:j.modus==="monatlich"?`Gespeichert: Belegbilder monatlich am ${j.monatstag}. um ${j.stunde} Uhr an DATEV.`:j.modus==="manuell"?"Gespeichert: Belegbilder nur von Hand an DATEV.":"Gespeichert: Versand an DATEV ist aus."); }
+  try { const j=await dvSpeichern(); if (j.modus!=="aus") await dvStandAb(j.ab_datum, j.bank_email ? j.bank_ab : null); dvdlg.close(); const tage=["","Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag","Sonntag"]; toast(j.modus==="taeglich"?`Gespeichert: Belegbilder täglich um ${j.stunde} Uhr an DATEV.`:j.modus==="woechentlich"?`Gespeichert: Belegbilder jeden ${tage[j.wochentag]} um ${j.stunde} Uhr an DATEV.`:j.modus==="monatlich"?`Gespeichert: Belegbilder monatlich am ${j.monatstag}. um ${j.stunde} Uhr an DATEV.`:j.modus==="manuell"?"Gespeichert: Belegbilder nur von Hand an DATEV.":"Gespeichert: Versand an DATEV ist aus."); }
   catch(e){ dvMsg("Nicht gespeichert: "+(e?.message||e)); } finally { b.disabled=!dvDaten?.darfAendern; } };
 $("#dvJetzt").onclick=async()=>{ const b=$("#dvJetzt"); b.disabled=true; dvMsg("Wird vorbereitet …"); let summe=0, fehlend=0, liste=[];
-  try { if (dvDaten?.darfAendern) await dvSpeichern(); await dvStandAb($("#dvAb").value);
-    for (let runde=0; runde<30; runde++){ const r=await fetch("/api/kassenbuch/datev-senden",{method:"POST"}); const j=await r.json(); if(!r.ok) throw new Error(j.fehler||j.error||r.status);
-      summe+=j.gesendet; fehlend=j.fehlend; liste=j.fehlendListe||[]; dvMsg(`${summe} Belege gesendet${j.offen?`, noch ${j.offen} …`:""}`); if (!j.offen || !j.gesendet) break; }
-    dvMsg(`Fertig: ${summe} Belege an DATEV gesendet.`+(fehlend?` ${fehlend} Belege ohne Bild (${liste.join(", ")}${fehlend>liste.length?" …":""}), bitte „Alte Bilder zuordnen“ drücken.`:"")+(summe?"":" Es war nichts Neues zu senden."));
+  try { if (dvDaten?.darfAendern) await dvSpeichern(); await dvStandAb($("#dvAb").value, $("#dvBankEmail").value.trim() ? $("#dvBankAb").value : null);
+    let sk=0, sb=0;
+    for (let runde=0; runde<40; runde++){ const r=await fetch("/api/kassenbuch/datev-senden",{method:"POST"}); const j=await r.json(); if(!r.ok) throw new Error(j.fehler||j.error||r.status);
+      summe+=j.gesendet; sk+=j.kasse||0; sb+=j.bank||0; fehlend=j.fehlend; liste=j.fehlendListe||[]; dvMsg(`${summe} Belege gesendet${j.offen?", es geht weiter …":""}`); if (!j.offen || (!j.gesendet && runde>0)) break; }
+    dvMsg(`Fertig: ${summe} Belege an DATEV gesendet (${sk} Kasse, ${sb} Karte/Bank an Rechnungseingang).`+(fehlend?` ${fehlend} Belege ohne Bild (${liste.join(", ")}${fehlend>liste.length?" …":""}), bitte „Alte Bilder zuordnen“ drücken.`:"")+(summe?"":" Es war nichts Neues zu senden."));
     await dvLaden(); }
   catch(e){ dvMsg("Senden fehlgeschlagen: "+(e?.message||e)+(summe?` (bis dahin ${summe} gesendet)`:"")); } finally { b.disabled=false; } };
 // Kurzbefehl-Dialog

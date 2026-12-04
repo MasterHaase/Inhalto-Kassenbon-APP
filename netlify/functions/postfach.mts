@@ -120,7 +120,7 @@ export default async (req: Request, context: Context) => {
     const u = new URL(req.url);
     const von = TAG.test(u.searchParams.get("von") || "") ? u.searchParams.get("von")! : "2000-01-01";
     const bis = TAG.test(u.searchParams.get("bis") || "") ? u.searchParams.get("bis")! : "2999-12-31";
-    const art = ["kasse", "rechnung"].includes(u.searchParams.get("art") || "") ? u.searchParams.get("art") : null;
+    const art = ["kasse", "rechnung", "bank"].includes(u.searchParams.get("art") || "") ? u.searchParams.get("art") : null;
     const rows = await db.sql`SELECT beleg_id, art, an, datei, ok, info, belegdatum, name, betrag, created_at FROM versand_log
       WHERE tenant_id = ${who.tenant} AND created_at >= (${von}::date AT TIME ZONE 'Europe/Berlin') AND created_at < ((${bis}::date + 1) AT TIME ZONE 'Europe/Berlin') AND (${art}::text IS NULL OR art = ${art})
       ORDER BY created_at DESC LIMIT 5000`;

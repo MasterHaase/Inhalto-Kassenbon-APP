@@ -22,7 +22,7 @@ export default async () => {
   // Belegbilder an DATEV: zur eingestellten Uhrzeit, oder weiter, wenn beim letzten Lauf etwas übrig blieb
   const tag = new Date(jetzt.datum + "T12:00:00Z"), wochentag = tag.getUTCDay() || 7, monatstag = tag.getUTCDate();
   const dv = await db.sql`SELECT d.tenant_id FROM datev_versand d JOIN tenants t ON t.id = d.tenant_id
-    WHERE d.email IS NOT NULL AND COALESCE(t.status, 'aktiv') <> 'gesperrt'
+    WHERE (d.email IS NOT NULL OR d.bank_email IS NOT NULL) AND COALESCE(t.status, 'aktiv') <> 'gesperrt'
       AND ((d.stunde = ${jetzt.stunde} AND (d.modus = 'taeglich' OR (d.modus = 'woechentlich' AND d.wochentag = ${wochentag}) OR (d.modus = 'monatlich' AND d.monatstag = ${monatstag})))
         OR (d.offen AND d.modus IN ('taeglich', 'woechentlich', 'monatlich'))) AND (d.zuletzt IS NULL OR d.zuletzt < NOW() - INTERVAL '50 minutes')`;
   for (const d of dv) { try { const r = await datevSenden(d.tenant_id, 20000); console.log("DATEV", d.tenant_id, JSON.stringify(r)); } catch (e) { console.error("datev auto", d.tenant_id, e); } }

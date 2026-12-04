@@ -93,13 +93,15 @@ export default async (req: Request, context: Context) => {
   // Aktueller Kassenbuch-Stand aus der App (für das automatische Senden)
   if (aktion === "stand" && req.method === "POST") {
     const auto = Number((await db.sql`SELECT COUNT(*) AS n FROM kassenbuch_api WHERE tenant_id = ${who.tenant} AND aktiv AND modus = 'taeglich'`)[0].n)
-      + Number((await db.sql`SELECT COUNT(*) AS n FROM datev_versand WHERE tenant_id = ${who.tenant} AND modus <> 'aus' AND email IS NOT NULL`)[0].n);
+      + Number((await db.sql`SELECT COUNT(*) AS n FROM datev_versand WHERE tenant_id = ${who.tenant} AND modus <> 'aus' AND (email IS NOT NULL OR bank_email IS NOT NULL)`)[0].n);
     if (!auto) return json({ ok: true, noetig: false });
     let b: any = {}; try { b = await req.json(); } catch {}
     const monate = b.monate && typeof b.monate === "object" ? Object.entries(b.monate).slice(0, 24) : [];
     for (const [m, d] of monate as any[]) {
       if (!/^\d{4}-\d{2}$/.test(m) || !Array.isArray(d?.buchungen)) continue;
-      const daten = JSON.stringify({ buchungen: d.buchungen.slice(0, 3000), summen: d.summen || null, gegenkonto: d.gegenkonto || null });
+      const bank = (Array.isArray(d.bank) ? d.bank : []).slice(0, 3000).filter((x: any) => x && typeof x.belegId === "string" && /^\d{4}-\d{2}-\d{2}$/.test(String(x.datum || "")))
+        .map((x: any) => ({ belegId: x.belegId.slice(0, 80), datum: x.datum, zahlart: String(x.zahlart || "").slice(0, 20) }));
+      const daten = JSON.stringify({ buchungen: d.buchungen.slice(0, 3000), summen: d.summen || null, gegenkonto: d.gegenkonto || null, bank });
       if (daten.length > 3_000_000) continue;
       await db.sql`INSERT INTO kassenbuch_stand (tenant_id, monat, daten, updated_at) VALUES (${who.tenant}, ${m}, ${daten}::jsonb, NOW())
         ON CONFLICT (tenant_id, monat) DO UPDATE SET daten = EXCLUDED.daten, updated_at = NOW()`;
@@ -109,9 +111,11 @@ export default async (req: Request, context: Context) => {
 
   // Belegbilder der Kasse an die DATEV-Upload-Adresse
   if (aktion === "datev" && req.method === "GET") {
-    const c = (await db.sql`SELECT email, modus, stunde, wochentag, monatstag, ab_datum, zuletzt, letzter_status, offen FROM datev_versand WHERE tenant_id = ${who.tenant}`)[0] || null;
+    const c = (await db.sql`SELECT email, modus, stunde, wochentag, monatstag, ab_datum, bank_email, bank_ab, zuletzt, letzter_status, offen FROM datev_versand WHERE tenant_id = ${who.tenant}`)[0] || null;
     const n = c?.email ? Number((await db.sql`SELECT COUNT(*) AS n FROM datev_gesendet WHERE tenant_id = ${who.tenant} AND email = ${c.email}`)[0].n) : 0;
-    return json({ einstellung: c, gesendet: n, mail: mailReady(), darfAendern: who.role === "inhaber" });
+    const nb = c?.bank_email ? Number((await db.sql`SELECT COUNT(*) AS n FROM versand_log WHERE tenant_id = ${who.tenant} AND art = 'bank' AND ok`)[0].n) : 0;
+    const re = (await db.sql`SELECT datev_email FROM postfach WHERE tenant_id = ${who.tenant}`)[0]?.datev_email || null;
+    return json({ einstellung: c, gesendet: n, gesendetBank: nb, rechnungseingang: re, mail: mailReady(), darfAendern: who.role === "inhaber" });
   }
   if (aktion === "datev" && req.method === "POST") {
     if (who.role !== "inhaber") return forbidden();
@@ -119,10 +123,12 @@ export default async (req: Request, context: Context) => {
     const email = adressen(b.email)[0] || null, modus = ["aus", "taeglich", "woechentlich", "monatlich", "manuell"].includes(b.modus) ? b.modus : "aus";
     const wochentag = Math.min(7, Math.max(1, Number(b.wochentag) || 1)), monatstag = Math.min(28, Math.max(1, Number(b.monatstag) || 1));
     const stunde = Math.min(23, Math.max(0, Number(b.stunde) || 0)), ab = /^\d{4}-\d{2}-\d{2}$/.test(String(b.ab_datum || "")) ? String(b.ab_datum) : new Date().toISOString().slice(0, 8) + "01";
-    if (modus !== "aus" && !email) return json({ error: "Bitte die DATEV-Upload-Adresse eintragen." }, 400);
-    await db.sql`INSERT INTO datev_versand (tenant_id, email, modus, stunde, wochentag, monatstag, ab_datum, updated_at) VALUES (${who.tenant}, ${email}, ${modus}, ${stunde}, ${wochentag}, ${monatstag}, ${ab}, NOW())
-      ON CONFLICT (tenant_id) DO UPDATE SET email = EXCLUDED.email, modus = EXCLUDED.modus, stunde = EXCLUDED.stunde, wochentag = EXCLUDED.wochentag, monatstag = EXCLUDED.monatstag, ab_datum = EXCLUDED.ab_datum, updated_at = NOW()`;
-    return json({ ok: true, email, modus, stunde, wochentag, monatstag, ab_datum: ab });
+    const bankEmail = adressen(b.bank_email)[0] || null, bankAb = /^\d{4}-\d{2}-\d{2}$/.test(String(b.bank_ab || "")) ? String(b.bank_ab) : ab;
+    if (modus !== "aus" && !email && !bankEmail) return json({ error: "Bitte die DATEV-Upload-Adresse eintragen." }, 400);
+    if (email && bankEmail && email.toLowerCase() === bankEmail.toLowerCase()) return json({ error: "Kasse und Rechnungseingang brauchen zwei verschiedene DATEV-Upload-Adressen. Bitte in DATEV die Adresse für den Belegtyp Rechnungseingang nehmen." }, 400);
+    await db.sql`INSERT INTO datev_versand (tenant_id, email, modus, stunde, wochentag, monatstag, ab_datum, bank_email, bank_ab, updated_at) VALUES (${who.tenant}, ${email}, ${modus}, ${stunde}, ${wochentag}, ${monatstag}, ${ab}, ${bankEmail}, ${bankAb}, NOW())
+      ON CONFLICT (tenant_id) DO UPDATE SET email = EXCLUDED.email, modus = EXCLUDED.modus, stunde = EXCLUDED.stunde, wochentag = EXCLUDED.wochentag, monatstag = EXCLUDED.monatstag, ab_datum = EXCLUDED.ab_datum, bank_email = EXCLUDED.bank_email, bank_ab = EXCLUDED.bank_ab, updated_at = NOW()`;
+    return json({ ok: true, email, modus, stunde, wochentag, monatstag, ab_datum: ab, bank_email: bankEmail, bank_ab: bankAb });
   }
   if (aktion === "datev-senden" && req.method === "POST") {
     const r = await datevSenden(who.tenant, 18000);

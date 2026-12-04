@@ -24,19 +24,19 @@ async function datei(id: string, tenant: string): Promise<{ type: string; data: 
 }
 
 const sicher = (t: string) => String(t || "").normalize("NFKD").replace(/[^\w\- ]/g, "").trim().replace(/\s+/g, "-").slice(0, 40);
-export function dateiname(d: any, ext: string) {
+export function dateiname(d: any, ext: string, art = "Kasse") {
   const betrag = d.betrag != null ? Number(d.betrag).toFixed(2).replace(".", ",") : "0";
-  return `${d.datum || "ohne-Datum"}_${sicher(d.haendler) || "Beleg"}_${betrag}EUR_Kasse.${ext}`;
+  return `${d.datum || "ohne-Datum"}_${sicher(d.haendler) || "Beleg"}_${betrag}EUR_${art}.${ext}`;
 }
 
 // Eine Datei je Beleg: PDF-Original direkt, ein Bild direkt, mehrere Bilder als PDF
-export async function belegDatei(d: any, tenant: string): Promise<{ name: string; data: Uint8Array } | null> {
+export async function belegDatei(d: any, tenant: string, art = "Kasse"): Promise<{ name: string; data: Uint8Array } | null> {
   const ids: string[] = (d.bildIds || []).filter(Boolean);
-  if (d.originalId && d.originalExt === "pdf") { const f = await datei(d.originalId, tenant); if (f) return { name: dateiname(d, "pdf"), data: f.data }; }
+  if (d.originalId && d.originalExt === "pdf") { const f = await datei(d.originalId, tenant); if (f) return { name: dateiname(d, "pdf", art), data: f.data }; }
   const seiten = d.originalId && d.originalExt && d.originalExt !== "pdf" ? [d.originalId, ...ids.slice(1)] : ids;
   const dateien = []; for (const id of seiten) { const f = await datei(String(id), tenant); if (f) dateien.push(f); }
   if (!dateien.length) return null;
-  if (dateien.length === 1 && /^image\/(jpeg|png)$/.test(dateien[0].type)) return { name: dateiname(d, dateien[0].type === "image/png" ? "png" : "jpg"), data: dateien[0].data };
+  if (dateien.length === 1 && /^image\/(jpeg|png)$/.test(dateien[0].type)) return { name: dateiname(d, dateien[0].type === "image/png" ? "png" : "jpg", art), data: dateien[0].data };
   const pdf = await PDFDocument.create();
   for (const f of dateien) {
     try {
@@ -46,50 +46,70 @@ export async function belegDatei(d: any, tenant: string): Promise<{ name: string
     } catch (e) { console.error("datev pdf", e); }
   }
   if (!pdf.getPageCount()) return null;
-  return { name: dateiname(d, "pdf"), data: await pdf.save() };
+  return { name: dateiname(d, "pdf", art), data: await pdf.save() };
 }
 
-// Offene Belege senden (Zeitbudget). Ergebnis: gesendet, fehlend (ohne Bild), offen (Rest für den nächsten Lauf)
-export async function datevSenden(tenant: string, budgetMs = 18000) {
-  const t0 = Date.now(), db = dbx();
-  const cfg = (await db.sql`SELECT * FROM datev_versand WHERE tenant_id = ${tenant}`)[0];
-  if (!cfg?.email) return { gesendet: 0, fehlend: 0, offen: 0, fehler: "Keine DATEV-Upload-Adresse eingetragen." };
-  if (!mailReady()) return { gesendet: 0, fehlend: 0, offen: 0, fehler: "Der E-Mail-Versand ist noch nicht eingerichtet." };
-  const staende = await db.sql`SELECT daten FROM kassenbuch_stand WHERE tenant_id = ${tenant}`;
-  const ids = new Set<string>();
-  for (const s of staende) for (const b of s.daten?.buchungen || []) if (b?.belegId && b.datum && b.datum >= cfg.ab_datum) ids.add(String(b.belegId));
-  const schon = new Set((await db.sql`SELECT beleg_id FROM datev_gesendet WHERE tenant_id = ${tenant} AND email = ${cfg.email}`).map((r: any) => r.beleg_id));
-  const offenIds = [...ids].filter(i => !schon.has(i));
-  const docs = offenIds.length ? await db.sql`SELECT id, data FROM docs WHERE tenant_id = ${tenant} AND col = 'belege' AND NOT deleted AND id = ANY(${offenIds})` : [];
+const ZAHL: Record<string, string> = { ec: "EC-Karte", kreditkarte: "Kreditkarte", ueberweisung: "Ueberweisung", lastschrift: "Lastschrift", paypal: "PayPal", sonstig: "Bank" };
+
+// Eine Art (Kasse oder Karte/Bank) an ihre Adresse senden. Jeder Beleg geht nur einmal raus:
+// Kasse nie an die Rechnungseingang-Adresse und umgekehrt, Rechnungen aus dem Postfach haben ihren eigenen Weg.
+async function teilSenden(tenant: string, art: "kasse" | "bank", email: string, ab: string, staende: any[], sperr: string[], t0: number, budgetMs: number) {
+  const db = dbx(); const ids = new Map<string, any>();
+  for (const s of staende) for (const b of (art === "kasse" ? s.daten?.buchungen : s.daten?.bank) || []) if (b?.belegId && b.datum && b.datum >= ab) ids.set(String(b.belegId), b);
+  const adr = [email, ...sperr].filter(Boolean);
+  const schon = new Set((await db.sql`SELECT beleg_id FROM datev_gesendet WHERE tenant_id = ${tenant} AND email = ANY(${adr})`).map((r: any) => r.beleg_id));
+  const offenIds = [...ids.keys()].filter(i => !schon.has(i));
+  let docs: any[] = offenIds.length ? await db.sql`SELECT id, data FROM docs WHERE tenant_id = ${tenant} AND col = 'belege' AND NOT deleted AND id = ANY(${offenIds})` : [];
+  // Sicherheitsnetz: Rechnungen aus dem Postfach und Privatbelege nie über diesen Weg
+  docs = docs.filter((d: any) => d.data?.belegtyp !== "rechnung" && !d.data?.datev?.status && !(art === "bank" && ["bar", "privatkarte"].includes(d.data?.zahlart)));
   docs.sort((a: any, b: any) => String(a.data?.datum || "").localeCompare(String(b.data?.datum || "")));
   let gesendet = 0, fehlend = 0, i = 0, fehler = "";
   const fehlendListe: string[] = [];
+  const zusatz = (d: any, id: string) => art === "kasse" ? "Kasse" : (ZAHL[ids.get(id)?.zahlart] || ZAHL[d?.zahlart] || "Bank");
   while (i < docs.length && Date.now() - t0 < budgetMs) {
     const anh: { name: string; data: Uint8Array; id: string; d?: any }[] = []; let groesse = 0;
     while (i < docs.length && anh.length < MAX_ANH && Date.now() - t0 < budgetMs) {
-      const d = docs[i]; const f = await belegDatei(d.data || {}, tenant);
+      const d = docs[i]; const f = await belegDatei(d.data || {}, tenant, zusatz(d.data, d.id));
       if (!f) { fehlend++; if (fehlendListe.length < 5) fehlendListe.push(`${d.data?.datum || ""} ${d.data?.haendler || ""}`.trim()); i++; continue; }
       if (anh.length && groesse + f.data.length > MAX_MAIL) break;
       anh.push({ ...f, id: d.id, d: d.data }); groesse += f.data.length; i++;
     }
     if (!anh.length) continue;
     try {
-      await sendeMail({ to: [cfg.email], subject: `Kasse: ${anh.length} Beleg${anh.length === 1 ? "" : "e"}`, text: "Belege aus der Inhalto Kassenbon-App (Kasse).", anhang: anh.map(a => ({ name: a.name, data: a.data })) });
-      const am = new Date().toISOString();
+      const titel = art === "kasse" ? "Kasse" : "Rechnungseingang";
+      await sendeMail({ to: [email], subject: `${titel}: ${anh.length} Beleg${anh.length === 1 ? "" : "e"}`, text: `Belege aus der Inhalto Kassenbon-App (${art === "kasse" ? "Kasse" : "Karten- und Bankbelege, Rechnungseingang"}).`, anhang: anh.map(a => ({ name: a.name, data: a.data })) });
+      const am = new Date().toISOString(), feld = art === "kasse" ? "datevKasse" : "datevBank";
       for (const a of anh) {
-        await db.sql`INSERT INTO datev_gesendet (tenant_id, beleg_id, email, datei) VALUES (${tenant}, ${a.id}, ${cfg.email}, ${a.name}) ON CONFLICT DO NOTHING`;
-        await db.sql`UPDATE docs SET data = data || ${JSON.stringify({ datevKasse: { am, an: cfg.email, datei: a.name } })}::jsonb, version = version + 1, seq = nextval('doc_seq'), updated_at = NOW()
+        await db.sql`INSERT INTO datev_gesendet (tenant_id, beleg_id, email, datei) VALUES (${tenant}, ${a.id}, ${email}, ${a.name}) ON CONFLICT DO NOTHING`;
+        await db.sql`UPDATE docs SET data = data || ${JSON.stringify({ [feld]: { am, an: email, datei: a.name } })}::jsonb, version = version + 1, seq = nextval('doc_seq'), updated_at = NOW()
           WHERE tenant_id = ${tenant} AND col = 'belege' AND id = ${a.id} AND NOT deleted`;
-        await versandLog(tenant, { beleg_id: a.id, art: "kasse", an: cfg.email, datei: a.name, ok: true, info: "gesendet", belegdatum: a.d?.datum, name: a.d?.haendler, betrag: a.d?.betrag });
+        await versandLog(tenant, { beleg_id: a.id, art, an: email, datei: a.name, ok: true, info: "gesendet", belegdatum: a.d?.datum, name: a.d?.haendler, betrag: a.d?.betrag });
       }
-      await protokoll(tenant, null, "datev", cfg.email, true, `${anh.length} Belege`);
+      await protokoll(tenant, null, "datev", email, true, `${anh.length} Belege (${art})`);
       gesendet += anh.length;
-    } catch (e: any) { fehler = e?.message || "Senden fehlgeschlagen"; await protokoll(tenant, null, "datev", cfg.email, false, fehler);
-      for (const a of anh) await versandLog(tenant, { beleg_id: a.id, art: "kasse", an: cfg.email, datei: a.name, ok: false, info: fehler, belegdatum: a.d?.datum, name: a.d?.haendler, betrag: a.d?.betrag }).catch(() => {});
+    } catch (e: any) { fehler = e?.message || "Senden fehlgeschlagen"; await protokoll(tenant, null, "datev", email, false, fehler);
+      for (const a of anh) await versandLog(tenant, { beleg_id: a.id, art, an: email, datei: a.name, ok: false, info: fehler, belegdatum: a.d?.datum, name: a.d?.haendler, betrag: a.d?.betrag }).catch(() => {});
       break; }
   }
   const offen = fehler ? docs.length - gesendet - fehlend : docs.length - i;
-  const status = fehler ? `Fehler: ${fehler}` : `${gesendet} gesendet${fehlend ? `, ${fehlend} ohne Bild` : ""}${offen ? `, ${offen} folgen` : ""}`;
-  await db.sql`UPDATE datev_versand SET zuletzt = NOW(), letzter_status = ${status.slice(0, 250)}, offen = ${offen > 0 && !fehler} WHERE tenant_id = ${tenant}`;
   return { gesendet, fehlend, fehlendListe, offen, fehler };
+}
+
+// Offene Belege senden (Zeitbudget): erst Kasse, dann Karten- und Bankbelege. Ergebnis je Art und gesamt
+export async function datevSenden(tenant: string, budgetMs = 18000) {
+  const t0 = Date.now(), db = dbx();
+  const cfg = (await db.sql`SELECT * FROM datev_versand WHERE tenant_id = ${tenant}`)[0];
+  const leer = { gesendet: 0, fehlend: 0, fehlendListe: [] as string[], offen: 0, fehler: "" };
+  if (!cfg?.email && !cfg?.bank_email) return { ...leer, fehler: "Keine DATEV-Upload-Adresse eingetragen." };
+  if (!mailReady()) return { ...leer, fehler: "Der E-Mail-Versand ist noch nicht eingerichtet." };
+  const staende = await db.sql`SELECT daten FROM kassenbuch_stand WHERE tenant_id = ${tenant}`;
+  let re: string | null = null; try { re = (await db.sql`SELECT datev_email FROM postfach WHERE tenant_id = ${tenant}`)[0]?.datev_email || null; } catch {}
+  const kasse = cfg.email ? await teilSenden(tenant, "kasse", cfg.email, cfg.ab_datum, staende, [cfg.bank_email, re], t0, budgetMs) : { ...leer };
+  const bank = cfg.bank_email && !kasse.fehler && !kasse.offen ? await teilSenden(tenant, "bank", cfg.bank_email, cfg.bank_ab || cfg.ab_datum, staende, [cfg.email], t0, budgetMs)
+    : { ...leer, offen: cfg.bank_email && !kasse.fehler ? 1 : 0 };
+  const fehler = kasse.fehler || bank.fehler, offen = kasse.offen + bank.offen, gesendet = kasse.gesendet + bank.gesendet, fehlend = kasse.fehlend + bank.fehlend;
+  const teil = (n: string, r: any) => `${n} ${r.gesendet} gesendet${r.fehlend ? `, ${r.fehlend} ohne Bild` : ""}`;
+  const status = fehler ? `Fehler: ${fehler}` : [cfg.email ? teil("Kasse", kasse) : "", cfg.bank_email ? teil("Karte/Bank", bank) : ""].filter(Boolean).join(" · ") + (offen ? `, weitere folgen` : "");
+  await db.sql`UPDATE datev_versand SET zuletzt = NOW(), letzter_status = ${status.slice(0, 250)}, offen = ${offen > 0 && !fehler} WHERE tenant_id = ${tenant}`;
+  return { gesendet, fehlend, fehlendListe: [...kasse.fehlendListe, ...bank.fehlendListe].slice(0, 5), offen, fehler, kasse: kasse.gesendet, bank: bank.gesendet };
 }
