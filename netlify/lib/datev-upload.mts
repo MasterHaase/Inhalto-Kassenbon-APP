@@ -60,15 +60,17 @@ const ZAHL: Record<string, string> = { ec: "EC-Karte", kreditkarte: "Kreditkarte
 
 // Eine Art (Kasse oder Karte/Bank) an ihre Adresse senden. Jeder Beleg geht nur einmal raus:
 // Kasse nie an die Rechnungseingang-Adresse und umgekehrt, Rechnungen aus dem Postfach haben ihren eigenen Weg.
-async function teilSenden(tenant: string, art: "kasse" | "bank", email: string, ab: string, staende: any[], sperr: string[], t0: number, budgetMs: number) {
+async function teilSenden(tenant: string, art: "kasse" | "bank", email: string, ab: string, staende: any[], sperr: string[], t0: number, budgetMs: number, nur?: string[]) {
   const db = dbx(); const ids = new Map<string, any>();
-  for (const s of staende) for (const b of (art === "kasse" ? s.daten?.buchungen : s.daten?.bank) || []) if (b?.belegId && b.datum && b.datum >= ab) ids.set(String(b.belegId), b);
+  if (nur) { for (const id of nur) ids.set(String(id), {}); }
+  else for (const s of staende) for (const b of (art === "kasse" ? s.daten?.buchungen : s.daten?.bank) || []) if (b?.belegId && b.datum && b.datum >= ab) ids.set(String(b.belegId), b);
   const adr = [email, ...sperr].filter(Boolean);
   const schon = new Set((await db.sql`SELECT beleg_id FROM datev_gesendet WHERE tenant_id = ${tenant} AND email = ANY(${adr})`).map((r: any) => r.beleg_id));
   const offenIds = [...ids.keys()].filter(i => !schon.has(i));
   let docs: any[] = offenIds.length ? await db.sql`SELECT id, data FROM docs WHERE tenant_id = ${tenant} AND col = 'belege' AND NOT deleted AND id = ANY(${offenIds})` : [];
   // Sicherheitsnetz: Rechnungen aus dem Postfach und Privatbelege nie über diesen Weg
-  docs = docs.filter((d: any) => d.data?.belegtyp !== "rechnung" && !d.data?.datev?.status && !(art === "bank" && ["bar", "privatkarte"].includes(d.data?.zahlart)));
+  docs = docs.filter((d: any) => d.data?.belegtyp !== "rechnung" && !d.data?.datev?.status && !(art === "bank" && ["bar", "privatkarte"].includes(d.data?.zahlart))
+    && !(nur && (d.data?.bereich === "privat" || d.data?.datevKasse || d.data?.datevBank)));
   docs.sort((a: any, b: any) => String(a.data?.datum || "").localeCompare(String(b.data?.datum || "")));
   let gesendet = 0, fehlend = 0, i = 0, fehler = "";
   const fehlendListe: string[] = [];
@@ -103,7 +105,8 @@ async function teilSenden(tenant: string, art: "kasse" | "bank", email: string, 
 }
 
 // Offene Belege senden (Zeitbudget): erst Kasse, dann Karten- und Bankbelege. Ergebnis je Art und gesamt
-export async function datevSenden(tenant: string, budgetMs = 18000) {
+// nurBank: nur diese Belege an den Rechnungseingang (Abgleich mit DATEV-Konto), unabhängig vom Startdatum
+export async function datevSenden(tenant: string, budgetMs = 18000, nurBank?: string[]) {
   const t0 = Date.now(), db = dbx();
   const cfg = (await db.sql`SELECT * FROM datev_versand WHERE tenant_id = ${tenant}`)[0];
   const leer = { gesendet: 0, fehlend: 0, fehlendListe: [] as string[], offen: 0, fehler: "" };
@@ -111,6 +114,11 @@ export async function datevSenden(tenant: string, budgetMs = 18000) {
   if (!mailReady()) return { ...leer, fehler: "Der E-Mail-Versand ist noch nicht eingerichtet." };
   const staende = await db.sql`SELECT daten FROM kassenbuch_stand WHERE tenant_id = ${tenant}`;
   let re: string | null = null; try { re = (await db.sql`SELECT datev_email FROM postfach WHERE tenant_id = ${tenant}`)[0]?.datev_email || null; } catch {}
+  if (nurBank) {
+    if (!cfg.bank_email) return { ...leer, fehler: "Keine Adresse Rechnungseingang eingetragen (Belege an DATEV, Feld Rechnungseingang)." };
+    const r = await teilSenden(tenant, "bank", cfg.bank_email, "", staende, [cfg.email, re], t0, budgetMs, nurBank.slice(0, 500));
+    return { ...r, fehlendListe: r.fehlendListe.slice(0, 5), kasse: 0, bank: r.gesendet };
+  }
   const kasse = cfg.email ? await teilSenden(tenant, "kasse", cfg.email, cfg.ab_datum, staende, [cfg.bank_email, re], t0, budgetMs) : { ...leer };
   const bank = cfg.bank_email && !kasse.fehler && !kasse.offen ? await teilSenden(tenant, "bank", cfg.bank_email, cfg.bank_ab || cfg.ab_datum, staende, [cfg.email], t0, budgetMs)
     : { ...leer, offen: cfg.bank_email && !kasse.fehler ? 1 : 0 };

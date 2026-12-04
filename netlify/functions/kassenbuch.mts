@@ -148,7 +148,8 @@ export default async (req: Request, context: Context) => {
     return json({ ok: true, anzahl: ids.length });
   }
   if (aktion === "datev-senden" && req.method === "POST") {
-    const r = await datevSenden(who.tenant, 18000);
+    let nur: string[] | undefined; try { const j = await req.json(); if (Array.isArray(j?.nurBank)) nur = j.nurBank.filter((x: any) => typeof x === "string" && x.length < 100); } catch {}
+    const r = await datevSenden(who.tenant, 18000, nur);
     return json(r, r.fehler ? 400 : 200);
   }
 
