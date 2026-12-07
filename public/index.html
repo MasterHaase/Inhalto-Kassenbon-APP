@@ -70,6 +70,15 @@ header.top{display:flex;align-items:center;justify-content:space-between;gap:12p
 .amail input{border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--paper);min-height:44px}
 .amail .row{display:flex;gap:8px;flex-wrap:wrap}
 .ablgrp{font-weight:800;margin:10px 0 2px;font-size:.95rem}
+.nurhandy{display:none!important}
+@media (max-width:700px){
+  .nurhandy{display:inline-flex!important}
+  .ask{padding:8px;gap:8px;border-width:1px}
+  .askhead,.askchips{display:none!important}
+  .askrow{gap:6px} .mic{width:46px;height:46px} .mic svg{width:22px;height:22px}
+  .askrow input{min-height:46px;padding:8px 10px;font-size:15px} #askGo{min-height:46px;padding:8px 12px}
+  .askfolder{min-height:46px;padding:8px 10px;position:relative;gap:4px} .askfolder .ablN{font-size:.7rem;padding:0 6px;min-width:18px}
+}
 .add{background:var(--paper);border-radius:14px;box-shadow:var(--shadow);padding:16px;display:flex;flex-direction:column;gap:12px}
 .add-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .btn{border:1px solid var(--line);background:var(--paper);border-radius:10px;padding:11px 14px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;text-align:center}
@@ -289,7 +298,7 @@ dialog::backdrop{background:rgba(10,20,16,.55)}
     <div class="askhead"><div><h2>Sag einfach, was du brauchst</h2><p class="hint">Die App erstellt die Dateien und legt sie unter „Meine Dateien“ ab.</p></div>
       <button class="btn small" type="button" id="btnAblage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Meine Dateien <span class="ablN" id="ablN"></span></button></div>
     <div class="askrow"><button class="mic" type="button" id="btnMic" aria-label="Sprechen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
-      <input id="askIn" type="text" enterkeyhint="send" autocomplete="off" placeholder="Sprechen oder tippen …"><button class="btn primary" type="button" id="askGo">Los</button></div>
+      <input id="askIn" type="text" enterkeyhint="send" autocomplete="off" placeholder="Sag oder tipp, was du brauchst"><button class="btn primary" type="button" id="askGo">Los</button><button class="btn nurhandy askfolder" type="button" id="btnAblage2" aria-label="Meine Dateien"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span class="ablN" id="ablN2"></span></button></div>
     <p class="askmic" id="askMic" hidden>Ich höre zu … sprich jetzt. Zum Beenden nochmal aufs Mikrofon tippen.</p>
     <div class="askchips"><button type="button" class="chip">Kassenbuch letzter Monat als DATEV-Datei für den Steuerberater</button><button type="button" class="chip">Kontierung September und Oktober als PDF</button><button type="button" class="chip">Monatspaket für diesen Monat</button><button type="button" class="chip">Wie viele Belege sind noch zu prüfen?</button></div>
     <div class="askout" id="askOut" hidden></div>
@@ -2571,9 +2580,10 @@ document.querySelectorAll(".askchips .chip").forEach(c=>c.onclick=()=>{ $("#askI
     rec.onerror=e=>{ if (e.error==="not-allowed"||e.error==="service-not-allowed") toast("Bitte das Mikrofon für diese Seite erlauben (Schloss-Symbol links neben der Adresse)."); else if (e.error!=="no-speech" && e.error!=="aborted") toast("Spracheingabe: "+e.error); };
     rec.onend=()=>{ rec=null; mic.classList.remove("an"); $("#askMic").hidden=true; if (text.trim()) askFragen(text); };
     try { rec.start(); mic.classList.add("an"); $("#askMic").hidden=false; } catch(e){ rec=null; } }; }
+$("#btnAblage2").onclick=()=>$("#btnAblage").click();
 // Meine Dateien
 const abldlg=$("#abldlg");
-async function ablZaehlen(){ try { const r=await fetch("/api/ablage"); if (!r.ok) return; const j=await r.json(); $("#ablN").textContent=j.dateien.length||""; return j; } catch(e){} }
+async function ablZaehlen(){ try { const r=await fetch("/api/ablage"); if (!r.ok) return; const j=await r.json(); $("#ablN").textContent=$("#ablN2").textContent=j.dateien.length||""; return j; } catch(e){} }
 async function ablZeigen(){ const box=$("#ablList"); box.textContent="Wird geladen …"; const j=await ablZaehlen(); box.replaceChildren(); if (!j){ box.textContent="Konnte nicht geladen werden."; return; }
   if (!j.dateien.length){ box.append(Object.assign(document.createElement("p"),{className:"hint",textContent:"Noch keine Dateien. Tippe oben auf das Mikrofon und sag zum Beispiel: „Kassenbuch Oktober als DATEV-Datei“."})); $("#ablSum").textContent=""; return; }
   const g=new Map(); for (const f of j.dateien){ const k=f.monat||"ohne"; if (!g.has(k)) g.set(k,[]); g.get(k).push(f); }
