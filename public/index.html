@@ -2573,13 +2573,32 @@ $("#askGo").onclick=()=>{ const v=$("#askIn").value; askFragen(v); };
 $("#askIn").addEventListener("keydown", e=>{ if (e.key==="Enter"){ e.preventDefault(); askFragen($("#askIn").value); } });
 document.querySelectorAll(".askchips .chip").forEach(c=>c.onclick=()=>{ $("#askIn").value=c.textContent; askFragen(c.textContent); });
 // Spracheingabe über die Spracherkennung des Browsers (Chrome, Edge, Safari)
-{ const SR=window.SpeechRecognition||window.webkitSpeechRecognition, mic=$("#btnMic"); let rec=null, text="";
-  if (!SR){ mic.onclick=()=>{ $("#askIn").focus(); toast("Spracheingabe geht in diesem Browser nicht. Auf dem iPhone die Diktier-Taste der Tastatur nutzen, oder in Chrome/Safari öffnen."); }; }
-  else mic.onclick=()=>{ if (rec){ rec.stop(); return; } rec=new SR(); rec.lang="de-DE"; rec.interimResults=true; rec.continuous=false; text="";
-    rec.onresult=e=>{ let t=""; for (const r of e.results) t+=r[0].transcript; text=t; $("#askIn").value=t; };
-    rec.onerror=e=>{ if (e.error==="not-allowed"||e.error==="service-not-allowed") toast("Bitte das Mikrofon für diese Seite erlauben (Schloss-Symbol links neben der Adresse)."); else if (e.error!=="no-speech" && e.error!=="aborted") toast("Spracheingabe: "+e.error); };
-    rec.onend=()=>{ rec=null; mic.classList.remove("an"); $("#askMic").hidden=true; if (text.trim()) askFragen(text); };
-    try { rec.start(); mic.classList.add("an"); $("#askMic").hidden=false; } catch(e){ rec=null; } }; }
+{ const SR=window.SpeechRecognition||window.webkitSpeechRecognition, mic=$("#btnMic"), inp=$("#askIn");
+  const iosApp=/iP(hone|ad|od)/.test(navigator.userAgent) && istStandalone();
+  const tastatur=msg=>{ inp.focus(); toast(msg||"Tippe auf das Mikrofon unten rechts auf der Tastatur und sprich. Der Text erscheint im Feld, dann auf „Los“."); };
+  let rec=null, fest="", zwischen="", wach=null, still=null, kaputt=false, gesendet=false;
+  const aufraeumen=()=>{ clearTimeout(wach); clearTimeout(still); rec=null; mic.classList.remove("an"); $("#askMic").hidden=true; inp.placeholder="Sag oder tipp, was du brauchst"; };
+  const fertig=()=>{ const r=rec; aufraeumen(); try{ r&&r.abort(); }catch(e){}
+    const t=(fest+zwischen).trim(); inp.value=t; if (t && !gesendet){ gesendet=true; askFragen(t); } };
+  const stoppen=()=>{ if (!rec) return; try{ rec.stop(); }catch(e){} clearTimeout(wach); wach=setTimeout(fertig,1500); };
+  if (!SR || iosApp) mic.onclick=()=>tastatur(SR?null:undefined);
+  else mic.onclick=()=>{
+    if (rec){ stoppen(); return; }
+    if (kaputt){ tastatur(); return; }
+    fest=""; zwischen=""; gesendet=false; inp.value=""; inp.placeholder="Ich höre zu …";
+    const r=new SR(); rec=r; r.lang="de-DE"; r.interimResults=true; r.continuous=false; r.maxAlternatives=1;
+    let gehört=false, an=false; r.onstart=r.onaudiostart=()=>{ an=true; };
+    r.onresult=e=>{ if (r!==rec) return; gehört=true; let z=""; fest="";
+      for (let i=0;i<e.results.length;i++){ const x=e.results[i]; if (x.isFinal) fest+=x[0].transcript; else z+=x[0].transcript; }
+      zwischen=z; inp.value=(fest+zwischen).trim(); inp.scrollLeft=inp.scrollWidth;
+      clearTimeout(still); still=setTimeout(stoppen,2200); };
+    r.onerror=e=>{ if (r!==rec) return;
+      if (e.error==="not-allowed"||e.error==="service-not-allowed"){ kaputt=true; aufraeumen(); tastatur("Spracheingabe ist hier gesperrt. Bitte das Mikrofon der Tastatur nutzen (oder in den Einstellungen Mikrofon für die Seite erlauben)."); }
+      else if (e.error!=="no-speech" && e.error!=="aborted") toast("Spracheingabe: "+e.error); };
+    r.onend=()=>{ if (r!==rec) return; fertig(); };
+    // Sicherung: hängt die Spracherkennung (iPhone), nach 8 s ohne Text abbrechen und Tastatur-Diktat anbieten, spätestens nach 30 s beenden
+    wach=setTimeout(()=>{ if (r!==rec) return; if (!gehört){ if (!an) kaputt=true; aufraeumen(); try{ r.abort(); }catch(e){} toast(an?"Ich habe nichts gehört. Tippe nochmal aufs Mikrofon und sprich gleich los.":"Die Spracheingabe reagiert nicht. Tippe nochmal aufs Mikrofon, dann öffnet sich die Tastatur mit Diktier-Taste."); } else wach=setTimeout(stoppen,22000); },8000);
+    try { r.start(); mic.classList.add("an"); $("#askMic").hidden=false; } catch(e){ aufraeumen(); kaputt=true; tastatur(); } }; }
 $("#btnAblage2").onclick=()=>$("#btnAblage").click();
 // Meine Dateien
 const abldlg=$("#abldlg");
