@@ -337,11 +337,12 @@ dialog::backdrop{background:rgba(10,20,16,.55)}
       <button class="btn" type="button" data-ex="kbxlsx">Kassenbuch-Liste · Excel<small>Gleiche Liste als Tabelle</small></button>
       <button class="btn" type="button" data-ex="kontpdf">Kontierung Kassenbuch · PDF<small>Für den Steuerberater: nur Bar, Konto je Beleg, Summen je Konto</small></button>
       <button class="btn" type="button" data-ex="kontxlsx">Kontierung Kassenbuch · Excel<small>Gleiche Übersicht als Tabelle</small></button>
+      <button class="btn" type="button" data-ex="kontextf">Kontierung Kassenbuch · DATEV-Import<small>Für den Steuerberater: DATEV-Buchungsstapel (EXTF), nur Bar, Verrechnungskonto gegen Sachkonten</small></button>
       <button class="btn" type="button" data-ex="kontcsv">Kontierung Kassenbuch · CSV<small>Zwei CSV-Dateien: je Beleg und Summen je Konto</small></button>
       <button class="btn" type="button" data-ex="kbcsv">Kassenbuch-Liste · CSV<small>Gleiche Liste wie PDF/Excel, mit Semikolon</small></button>
       <button class="btn" type="button" data-ex="umzug">Datensicherung · alle Daten<small>Alle Belege, Karten, Einstellungen und Bilder als ZIP (für den Umzug in die Web-App)</small></button>
       <button class="btn" type="button" data-ex="umzugein">Datensicherung einlesen<small>ZIP-Datei(en) aus der bisherigen App übernehmen</small></button><button class="btn" type="button" data-ex="bildernach">Fehlende Bilder nachladen<small>Nur die Bilder aus der Datensicherungs-ZIP übernehmen, Belege bleiben unverändert</small></button><input type="file" id="inUmzug" multiple hidden>
-      <button class="btn" type="button" data-ex="allemonate">Alle Monate · Kassenbuch und Kontierung<small>ZIP mit Kassenbuch-Liste und Kontierung (PDF, Excel und CSV) je Monat</small></button>
+      <button class="btn" type="button" data-ex="allemonate">Alle Monate · Kassenbuch und Kontierung<small>ZIP mit Kassenbuch-Liste und Kontierung (PDF, Excel, CSV) je Monat, dazu Ordner DATEV_Import mit einer EXTF-Datei je Monat</small></button>
       <button class="btn" type="button" data-ex="bankpdf">Liste Bank / Karte · PDF<small>EC, Kreditkarte, Überweisung: Belege für den DATEV-Posteingang</small></button>
       <button class="btn" type="button" data-ex="bankcsv">Liste Bank / Karte · CSV<small>Gleiche Liste als CSV</small></button>
       <button class="btn" type="button" data-ex="zip">Belege einzeln · ZIP<small>Alle, in Ordnern Kasse / Bank / Kreditkarte</small></button>
@@ -1516,14 +1517,26 @@ function datevRows(list){
 }
 function toCp1252(str){ const map={"€":0x80,"‚":0x82,"„":0x84,"…":0x85,"‘":0x91,"’":0x92,"“":0x93,"”":0x94,"–":0x96,"—":0x97}; const u=new Uint8Array(str.length);
   for (let i=0;i<str.length;i++){ const c=str.charCodeAt(i); u[i]= c<256 ? c : (map[str[i]] ?? 0x3F); } return u; }
-function datevCsv(list){
+// Kontiertes Kassenbuch (nur Bar) als DATEV-Buchungsstapel: Verrechnungskonto Kasse gegen Sachkonten je Steuersatz
+function datevKbRows(kb){ const out=[], vk=kto(datevCfg.vkKasse||datevCfg.kasse);
+  for (const b of kb){ if (!b.datum) continue; const [, mm, dd]=b.datum.split("-");
+    for (const r of kontRows(b)){ if (!r.brutto) continue; const einl = r.art==="Einlage (Privatbon)";
+      // Konto = Verrechnungskonto Kasse (bzw. Privateinlage), Haben = Ausgabe; Gegenkonto = Sachkonto mit Vorsteuer-Schlüssel
+      out.push({umsatz:r.brutto, sh: r.brutto>=0 ? "H" : "S", konto: einl ? kto(r.gegen||datevCfg.einlage) : (r.gegen||vk), gegen: r.konto, bu: r.satz ? (BU[r.satz]||"") : "", datum: dd+mm, beleg: b.nr,
+        text: (einl ? ["Einlage Privatbon", b.haendler, r.kat] : b.nachtrag ? [b.haendler] : [b.haendler, r.kat]).filter(Boolean).join(" ").slice(0,60)}); } }
+  return out; }
+function datevKbCsv(kb){ return datevCsv(null, datevKbRows(kb), "Kassenbuch bar "+mLabel(curM)); }
+function datevCsv(list, fertig, titel){
   const [y,m]=curM.split("-"); const last=new Date(+y,+m,0).getDate(); const ts=new Date();
   const stamp = ts.getFullYear()+String(ts.getMonth()+1).padStart(2,"0")+String(ts.getDate()).padStart(2,"0")+String(ts.getHours()).padStart(2,"0")+String(ts.getMinutes()).padStart(2,"0")+String(ts.getSeconds()).padStart(2,"0")+"000";
   const wj = (Number(datevCfg.wjMonat)>Number(m) ? Number(y)-1 : Number(y)) + String(datevCfg.wjMonat||"01").padStart(2,"0") + "01";
-  const head = ['"EXTF"',700,21,'"Buchungsstapel"',13,stamp,"",'"RE"','""','""', datevCfg.berater||"", datevCfg.mandant||"", wj, datevCfg.kontenlaenge||4, `${y}${m}01`, `${y}${m}${last}`, q1252("Belege "+mLabel(curM)), '""',1,0,0,'"EUR"',"",'""',"","",q1252(datevCfg.skr==="SKR04"?"04":"03"),"","",'""','""'].join(";");
+  const rows = fertig || datevRows(list);
+  // Sachkontenlänge: aus den Einstellungen, mindestens so lang wie die verwendeten Sachkonten (Personenkonten sind eine Stelle länger)
+  const L = Math.max(Number(datevCfg.kontenlaenge)||4, ...rows.flatMap(r=>[r.konto,r.gegen]).map(k=>String(k||"").length).filter(n=>n>=4 && n<=8 && n<=Math.max(Number(datevCfg.kontenlaenge)||4,6)));
+  const head = ['"EXTF"',700,21,'"Buchungsstapel"',13,stamp,"",'"RE"','""','""', datevCfg.berater||"", datevCfg.mandant||"", wj, L, `${y}${m}01`, `${y}${m}${last}`, q1252((titel||"Belege "+mLabel(curM)).slice(0,30)), '""',1,0,0,'"EUR"',"",'""',"","",q1252(datevCfg.skr==="SKR04"?"04":"03"),"","",'""','""'].join(";");
   const cols = ["Umsatz (ohne Soll/Haben-Kz)","Soll/Haben-Kennzeichen","WKZ Umsatz","Kurs","Basis-Umsatz","WKZ Basis-Umsatz","Konto","Gegenkonto (ohne BU-Schlüssel)","BU-Schlüssel","Belegdatum","Belegfeld 1","Belegfeld 2","Skonto","Buchungstext"];
   const lines=[head, cols.join(";")];
-  for (const r of datevRows(list)) lines.push([dNum(r.umsatz), q1252(r.sh), q1252("EUR"), "", "", '""', r.konto, r.gegen, q1252(r.bu), r.datum, q1252(r.beleg), q1252(r.beleg2||""), "", q1252(r.text)].join(";"));
+  for (const r of rows) lines.push([dNum(r.umsatz), q1252(r.sh), q1252("EUR"), "", "", '""', r.konto, r.gegen, q1252(r.bu), r.datum, q1252(String(r.beleg||"").replace(/[^A-Za-z0-9$&%*+\-\/]/g,"").slice(0,36)), q1252(r.beleg2||""), "", q1252(String(r.text||"").replace(/[\r\n;"]+/g," ").slice(0,60))].join(";"));
   return toCp1252(lines.join("\r\n")+"\r\n");
 }
 function positionenXlsx(list){
@@ -1857,7 +1870,7 @@ async function buildPaketTeile(root, list, tag, st, small, ohneBilder){
   const kb=kbList(list), bl=bankList(list);
   if (kb.length){ const k=root.folder("1_Kasse");
     k.file(`Kassenbuch-Liste_${tag}.pdf`, kbPdf(kb));
-    k.file(`Kontierung_Kassenbuch_${tag}.pdf`, kontPdf(kb)); k.file(`Kontierung_Kassenbuch_${tag}.xlsx`, kontXlsx(kb)); { const [a,b2]=xlsxCsvs(kontXlsx(kb)); k.file(`Kontierung_Kassenbuch_${tag}.csv`, a.data); k.file(`Kontierung_Summen_je_Konto_${tag}.csv`, b2.data); }
+    k.file(`Kontierung_Kassenbuch_${tag}.pdf`, kontPdf(kb)); k.file(`Kontierung_Kassenbuch_${tag}.xlsx`, kontXlsx(kb)); { const [a,b2]=xlsxCsvs(kontXlsx(kb)); k.file(`Kontierung_Kassenbuch_${tag}.csv`, a.data); k.file(`Kontierung_Summen_je_Konto_${tag}.csv`, b2.data); } k.file(`EXTF_Kassenbuch_Kontierung_${tag}.csv`, datevKbCsv(kb));
     k.file(`Einzelartikel_Kassenbuch_${tag}.xlsx`, positionenXlsx(kb));
     if (!ohneBilder) await addImages(k.folder("Belege_Kasse"), kb, st, small); }
   if (bl.length){ const b=root.folder("2_Bank_Karte");
@@ -1870,7 +1883,7 @@ async function buildPaketTeile(root, list, tag, st, small, ohneBilder){
 async function exportAlleMonate(st){
   const save0=curM, ms=[...new Set(belege.map(b=>b.monat).filter(Boolean))].sort(), z=new JSZip(); let n=0;
   try { for (const m of ms){ curM=m; const kb=kbList(numbered()); if (!kb.length) continue; n++; st.textContent=`${mLabel(m)} …`;
-      const f=z.folder(m), t=m; f.file(`Kassenbuch-Liste_${t}.pdf`, kbPdf(kb)); f.file(`Kassenbuch-Liste_${t}.xlsx`, kbXlsx(kb)); f.file(`Kontierung_Kassenbuch_${t}.pdf`, kontPdf(kb)); f.file(`Kontierung_Kassenbuch_${t}.xlsx`, kontXlsx(kb)); f.file(`Kassenbuch-Liste_${t}.csv`, xlsxCsvs(kbXlsx(kb))[0].data); const [a,b2]=xlsxCsvs(kontXlsx(kb)); f.file(`Kontierung_Kassenbuch_${t}.csv`, a.data); f.file(`Kontierung_Summen_je_Konto_${t}.csv`, b2.data); } }
+      const f=z.folder(m), t=m; f.file(`Kassenbuch-Liste_${t}.pdf`, kbPdf(kb)); f.file(`Kassenbuch-Liste_${t}.xlsx`, kbXlsx(kb)); f.file(`Kontierung_Kassenbuch_${t}.pdf`, kontPdf(kb)); f.file(`Kontierung_Kassenbuch_${t}.xlsx`, kontXlsx(kb)); f.file(`Kassenbuch-Liste_${t}.csv`, xlsxCsvs(kbXlsx(kb))[0].data); const [a,b2]=xlsxCsvs(kontXlsx(kb)); f.file(`Kontierung_Kassenbuch_${t}.csv`, a.data); z.folder("DATEV_Import").file(`EXTF_Kassenbuch_Kontierung_${t}.csv`, datevKbCsv(kb)); f.file(`Kontierung_Summen_je_Konto_${t}.csv`, b2.data); } }
   finally { curM=save0; }
   if (!n){ st.textContent="Keine Bar-Bewegungen vorhanden."; return; }
   await save(`Kassenbuch_und_Kontierung_alle_Monate.zip`, await z.generateAsync({type:"uint8array"}));
@@ -1956,6 +1969,7 @@ async function doExport(kind, btn){
     else if (kind==="kbxlsx"){ if(!kb.length){st.textContent="Keine Kassenbuch-Belege dabei.";return;} await save(`Kassenbuch-Liste_${tag}.xlsx`, kbXlsx(kb)); st.textContent+=warnOpen(kb); done.push(["kbExportiert", kb]); }
     else if (kind==="kontpdf"){ if(!kb.length){st.textContent="Keine Bar-Bewegungen.";return;} await save(`Kontierung_Kassenbuch_${tag}.pdf`, kontPdf(kb)); st.textContent+=warnOpen(kb); }
     else if (kind==="kontxlsx"){ if(!kb.length){st.textContent="Keine Bar-Bewegungen.";return;} await save(`Kontierung_Kassenbuch_${tag}.xlsx`, kontXlsx(kb)); st.textContent+=warnOpen(kb); }
+    else if (kind==="kontextf"){ if(!kb.length){st.textContent="Keine Bar-Bewegungen.";return;} await save(`EXTF_Kassenbuch_Kontierung_${tag}.csv`, datevKbCsv(kb)); st.textContent="DATEV-Buchungsstapel bereitgestellt (EXTF, nur Bar)."+(datevCfg.berater&&datevCfg.mandant ? "" : " Hinweis: Berater- und Mandantennummer fehlen noch (DATEV-Einstellungen).")+warnOpen(kb); }
     else if (kind==="kontcsv"){ if(!kb.length){st.textContent="Keine Bar-Bewegungen.";return;} const [a,b2]=xlsxCsvs(kontXlsx(kb)); await save(`Kontierung_Kassenbuch_${tag}.csv`, a.data); await save(`Kontierung_Summen_je_Konto_${tag}.csv`, b2.data); st.textContent="Kontierung als CSV bereitgestellt (2 Dateien)."+warnOpen(kb); }
     else if (kind==="kbcsv"){ if(!kb.length){st.textContent="Keine Kassenbuch-Belege dabei.";return;} await save(`Kassenbuch-Liste_${tag}.csv`, xlsxCsvs(kbXlsx(kb))[0].data); st.textContent+=warnOpen(kb); done.push(["kbExportiert", kb]); }
     else if (kind==="poscsv"){ if(!kb.length){st.textContent="Keine Bar-Bewegungen.";return;} const [a,b2]=xlsxCsvs(positionenXlsx(kb)); await save(`Einzelartikel_Kassenbuch_${tag}.csv`, a.data); if (b2) await save(`Einzelartikel_Buchungen_${tag}.csv`, b2.data); st.textContent="Einzelartikel als CSV bereitgestellt."; }
