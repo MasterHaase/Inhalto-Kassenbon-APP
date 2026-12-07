@@ -52,6 +52,24 @@ header.top{display:flex;align-items:center;justify-content:space-between;gap:12p
 .brand small{display:block;color:var(--muted);font-size:.8rem;font-weight:500}
 .store{font-size:.75rem;color:var(--muted)}
 
+.ask{background:var(--paper);border-radius:14px;box-shadow:var(--shadow);padding:16px;display:flex;flex-direction:column;gap:12px;border:2px solid var(--accent)}
+.askhead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap} .askhead h2{font-size:1.15rem;font-weight:800}
+.ablN{background:var(--accent);color:var(--accent-ink);border-radius:999px;padding:0 8px;font-size:.78rem;min-width:22px} .ablN:empty{display:none}
+.askrow{display:flex;gap:10px;align-items:center} .askrow input{flex:1;min-width:0;min-height:52px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg)}
+.mic{width:60px;height:60px;flex:none;border-radius:50%;border:none;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;box-shadow:var(--shadow)} .mic svg{width:28px;height:28px}
+.mic.an{background:var(--danger);animation:micp 1.2s ease-in-out infinite} @keyframes micp{50%{box-shadow:0 0 0 10px var(--danger-soft)}}
+.askmic{margin:0;color:var(--danger);font-weight:700;font-size:.9rem}
+.askchips{display:flex;gap:6px;flex-wrap:wrap} .askchips .chip{font-size:.8rem;text-align:left}
+.askout{background:var(--bg);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.askout .aw{font-weight:700} .askout .st{font-size:.88rem;color:var(--muted)}
+.afile{display:flex;align-items:center;gap:10px;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.afile .nm{flex:1;min-width:0;font-weight:600;font-size:.9rem;overflow-wrap:anywhere} .afile .nm small{display:block;color:var(--muted);font-weight:500}
+.afile .ic{flex:none;width:38px;height:38px;border-radius:8px;display:grid;place-items:center;font-size:.68rem;font-weight:800;background:var(--accent-soft);color:var(--accent)}
+.afile{flex-wrap:wrap} .afile .nm{flex:1 1 180px} .afile .btn{min-height:38px;padding:6px 10px} .afile a.btn{color:inherit;text-decoration:none}
+.amail{border:2px solid var(--warn);background:var(--warn-soft);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.amail input{border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--paper);min-height:44px}
+.amail .row{display:flex;gap:8px;flex-wrap:wrap}
+.ablgrp{font-weight:800;margin:10px 0 2px;font-size:.95rem}
 .add{background:var(--paper);border-radius:14px;box-shadow:var(--shadow);padding:16px;display:flex;flex-direction:column;gap:12px}
 .add-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .btn{border:1px solid var(--line);background:var(--paper);border-radius:10px;padding:11px 14px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;text-align:center}
@@ -266,6 +284,16 @@ dialog::backdrop{background:rgba(10,20,16,.55)}
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg>Karten</button>
       <div class="store" id="store"></div><a class="btn small ghost" id="btnKonto" href="konto.html" title="Konto, Team und Passwort">Konto</a><button class="btn small ghost" id="btnShortcut" type="button" title="iPhone-Kurzbefehl einrichten">Kurzbefehl</button><button class="btn small ghost" id="btnErin" type="button" title="Erinnerungen per E-Mail oder Mitteilung">Erinnerung</button><button class="btn small ghost" id="btnLogout" type="button" onclick="kbLogout()" title="Abmelden">Abmelden</button></div>
   </header>
+
+  <section class="ask" id="askBox" aria-label="Assistent">
+    <div class="askhead"><div><h2>Sag einfach, was du brauchst</h2><p class="hint">Die App erstellt die Dateien und legt sie unter „Meine Dateien“ ab.</p></div>
+      <button class="btn small" type="button" id="btnAblage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Meine Dateien <span class="ablN" id="ablN"></span></button></div>
+    <div class="askrow"><button class="mic" type="button" id="btnMic" aria-label="Sprechen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+      <input id="askIn" type="text" enterkeyhint="send" autocomplete="off" placeholder="Sprechen oder tippen …"><button class="btn primary" type="button" id="askGo">Los</button></div>
+    <p class="askmic" id="askMic" hidden>Ich höre zu … sprich jetzt. Zum Beenden nochmal aufs Mikrofon tippen.</p>
+    <div class="askchips"><button type="button" class="chip">Kassenbuch letzter Monat als DATEV-Datei für den Steuerberater</button><button type="button" class="chip">Kontierung September und Oktober als PDF</button><button type="button" class="chip">Monatspaket für diesen Monat</button><button type="button" class="chip">Wie viele Belege sind noch zu prüfen?</button></div>
+    <div class="askout" id="askOut" hidden></div>
+  </section>
 
   <section class="add drop" id="drop" aria-label="Belege hinzufügen">
     <div class="add-btns">
@@ -631,6 +659,17 @@ Erwartete Antwort: HTTP 2xx. Beim Test ist "test": true und "buchungen" leer.</p
       <input type="file" id="abgFile" accept="application/pdf,.pdf" multiple hidden>
     </div>
     <div class="dfoot"><button class="btn primary" type="button" id="abgWahl">1. DATEV-Liste (PDF) wählen</button><button class="btn ghost" type="button" id="abgNeu" hidden>Neu abgleichen</button><span class="sp"></span><button class="btn ghost" type="button" id="abgXls" disabled>Als Excel</button><button class="btn ghost" type="button" id="abgPdf" disabled>Als PDF</button><button class="btn" type="button" id="abgSend" hidden>Gefundene an DATEV senden</button></div>
+  </div>
+</dialog>
+<dialog id="abldlg">
+  <div class="dlg">
+    <div class="dhead"><h3>Meine Dateien</h3><button class="iconbtn" type="button" id="ablClose" aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="dbody">
+      <p class="hint">Alle Dateien, die der Assistent erstellt hat, nach Monat sortiert. Herunterladen, per E-Mail senden oder löschen.</p>
+      <div class="form"><div class="fld"><label for="ablStb">E-Mail Steuerberater (für „an den Steuerberater senden“)</label><input id="ablStb" type="email" placeholder="name@kanzlei.de"></div></div>
+      <div id="ablList"></div>
+    </div>
+    <div class="dfoot"><span class="hint" id="ablSum"></span><span class="sp"></span><button class="btn primary" type="button" id="ablOk">Fertig</button></div>
   </div>
 </dialog>
 <dialog id="ntokdlg">
@@ -1573,6 +1612,7 @@ $("#sSave").onclick=async()=>{
   const kat={}; document.querySelectorAll("#sKat input").forEach(i=>{ kat[i.dataset.kat]=i.value.replace(/\D/g,""); });
   const c={ skr:$("#sSkr").value, berater:$("#sBerater").value.replace(/\D/g,"").slice(0,7), mandant:$("#sMandant").value.replace(/\D/g,"").slice(0,5), wjMonat:$("#sWj").value,
     kontenlaenge:$("#sLen").value||"4", nachtrag:$("#sNachtrag").value, split:$("#sSplit").value, weAktiv:$("#sWe").checked, we7:$("#sWe7").value.replace(/\D/g,""), we19:$("#sWe19").value.replace(/\D/g,""), mailVon:$("#sMVon").value.trim().slice(0,120), mailAn:$("#sMAn").value.trim().slice(0,300), mailCc:$("#sMCc").value.trim().slice(0,300), mailBetreff:$("#sMBetr").value.trim().slice(0,150), mailText:$("#sMText").value.slice(0,3000), kasse:$("#sKasse").value.replace(/\D/g,""), vkKasse:$("#sVk").value.replace(/\D/g,""), bank:$("#sBank").value.replace(/\D/g,""), kredit:$("#sKredit").value.replace(/\D/g,""), privat:$("#sPrivat").value.replace(/\D/g,""), einlage:$("#sEinlage").value.replace(/\D/g,""), stapel:$("#sStapel").value, kreditor:$("#sKred").value.replace(/\D/g,"").slice(0,9), kat };
+  if (datevCfg.stbMail) c.stbMail=datevCfg.stbMail;
   try { if (ecol) await ecol.doc("datev").set(c); datevCfg=cfgFrom(c); sdlg.close(); render(); toast("Einstellungen gespeichert."); }
   catch(e){ const m=$("#sMsg"); m.textContent="Speichern fehlgeschlagen. Bitte erneut versuchen."; m.hidden=false; }
 };
@@ -1629,7 +1669,9 @@ function karteRows(list){
   for (const b of list){ const m=b.mwst||[]; out.push([fmtD(b.datum), b.nr, b.haendler||"", b._entnahme ? "PRIVATENTNAHME (privat mit Geschäftsgeld)" : b.bereich==="privat" ? `PRIVATBON, davon Einlage ${fmtN(b._einlageSum)} € (Lebensmittel/Getränke)` : katOf(b), ZA[b.zahlart]||"", fmtN(b.betrag), fmtN(m.find(x=>x.satz===19)?.steuer), fmtN(m.find(x=>x.satz===7)?.steuer), b.artikel||"", b.belegnummer||"", b.quelle==="digital"?"digital":"Foto"]); }
   return out;
 }
+let ablFang=null; // Assistent: Exporte abfangen und in „Meine Dateien“ ablegen statt herunterladen
 async function save(filename, data){
+  if (ablFang){ ablFang.push({filename, data}); return; }
   if (!downloads){ $("#exStatus").textContent="Herunterladen ist gerade nicht möglich. Bitte Seite neu laden."; return; }
   try { await downloads.save({filename, data}); $("#exStatus").textContent = filename + " bereitgestellt."; }
   catch(e){ $("#exStatus").textContent = e?.code==="cancelled"||e?.code==="declined" ? "Abgebrochen." : "Datei konnte nicht gespeichert werden."; }
@@ -1986,7 +2028,7 @@ async function doExport(kind, btn){
       const ziel = kind.startsWith("zip:") ? kind.slice(4) : null; const z=new JSZip();
       if (ziel){ const l=list.filter(b=>zielOf(b)===ziel); if (!l.length){ st.textContent="Keine Belege für "+ziel+"."; return; } await addImages(z, l, st, false, ziel!=="Kasse"); await save(`Belege_${safeName(ziel)}_${tag}.zip`, await z.generateAsync({type:"uint8array", compression:"STORE"})); done.push(["exportiert", l]); }
       else { const zg=new Map(); for (const b of list){ const k=zielOf(b); if (!zg.has(k)) zg.set(k,[]); zg.get(k).push(b); } for (const [k,l] of zg) await addImages(z.folder(k), l, st, false, k!=="Kasse"); await save(`Belege_einzeln_${tag}.zip`, await z.generateAsync({type:"uint8array", compression:"STORE"})); done.push(["exportiert", list]); } }
-    if (done.length){ const msg=st.textContent; st.textContent=msg+" Wird als exportiert markiert …"; for (const [f,l] of done) await markExported(l.filter(b=>b.status!=="lesen"), f, true); st.textContent=msg; }
+    if (done.length && !ablFang){ const msg=st.textContent; st.textContent=msg+" Wird als exportiert markiert …"; for (const [f,l] of done) await markExported(l.filter(b=>b.status!=="lesen"), f, true); st.textContent=msg; }
   } catch(e){ st.textContent = "Export fehlgeschlagen: " + (e?.message||"unbekannter Fehler"); }
   finally { btn.disabled=false; }
 }
@@ -2464,6 +2506,89 @@ $("#abgSend").onclick=async()=>{ const b=$("#abgSend"), ids=abgSendbar(); if (!i
     abgMeldung=t; toast(t); }
   catch(e){ abgMeldung="Senden fehlgeschlagen: "+(e?.message||e)+(summe?` (bis dahin ${summe} gesendet)`:""); toast(abgMeldung); }
   finally { b.disabled=false; setTimeout(()=>{ abgRechnen(); abgZeigen(); }, 1500); } };
+// ---------- Assistent: sagen, was man braucht; Dateien landen in „Meine Dateien“ ----------
+const ART_TXT = {kontextf:"Kassenbuch kontiert · DATEV-Import", kontpdf:"Kontierung Kassenbuch · PDF", kontxlsx:"Kontierung Kassenbuch · Excel", kbpdf:"Kassenbuch-Liste · PDF", kbxlsx:"Kassenbuch-Liste · Excel", kbcsv:"Kassenbuch-Liste · CSV",
+  bankpdf:"Liste Bank / Karte · PDF", bankcsv:"Liste Bank / Karte · CSV", positionen:"Einzelartikel · Excel", bilderpdf:"Bonbilder · PDF", zip:"Belege einzeln · ZIP", paket:"Monatspaket · ZIP", datei:"Datei"};
+const ABL_MIME = { pdf:"application/pdf", zip:"application/zip", csv:"text/csv", xlsx:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" };
+const groesseTxt = n => n>=1048576 ? (n/1048576).toFixed(1).replace(".",",")+" MB" : Math.max(1,Math.round(n/1024))+" KB";
+const stbMail = () => String(datevCfg.stbMail||"").trim();
+async function ablHoch(f, art, monat, anfrage){ const ext=String(f.filename).split(".").pop().toLowerCase(); const typ=ABL_MIME[ext]||"application/octet-stream";
+  const blob = f.data instanceof Blob ? f.data : new Blob([f.data]); const P=4_000_000, parts=Math.max(1,Math.ceil(blob.size/P));
+  const h={"x-name":encodeURIComponent(f.filename), "x-art":art, "x-monat":monat||"", "x-type":typ, "x-parts":String(parts), "x-anfrage":encodeURIComponent(String(anfrage||"").slice(0,300))};
+  let r=await fetch("/api/ablage",{method:"POST",headers:h,body:blob.slice(0,P)}); let j=await r.json(); if(!r.ok) throw new Error(j.error||r.status);
+  for (let n=1;n<parts;n++){ const r2=await fetch(`/api/ablage/${j.id}/part/${n}`,{method:"PUT",body:blob.slice(n*P,(n+1)*P)}); if(!r2.ok) throw new Error("Teil "+n+" nicht gespeichert"); }
+  return {id:j.id, name:f.filename, groesse:blob.size, art, monat}; }
+async function ablErstellen(a, anfrage){ const save0=curM, nn=$("#exNurNeu").checked; $("#exNurNeu").checked=false; ablFang=[]; curM=a.monat; let gefangen=[], meldung="";
+  try { await doExport(a.art, document.createElement("button")); } finally { gefangen=ablFang||[]; ablFang=null; curM=save0; $("#exNurNeu").checked=nn; meldung=$("#exStatus").textContent; }
+  const out=[]; for (const f of gefangen) out.push(await ablHoch(f, a.art, a.monat, anfrage));
+  return {dateien:out, meldung}; }
+function ablKontext(){ const g=new Map(); for (const b of belege){ if (!b.monat) continue; const e=g.get(b.monat)||{monat:b.monat, bar:0, karte:0, pruefen:0, barSumme:0, karteSumme:0};
+    if (imKassenbuch(b)){ e.bar++; e.barSumme+=b.betrag||0; } else if (bankBeleg(b,true)){ e.karte++; e.karteSumme+=b.betrag||0; } if (needsCheck(b)) e.pruefen++; g.set(b.monat,e); }
+  return {heute:tagVon(Date.now()), aktuell:curM, stb:!!stbMail(), monate:[...g.values()].sort((a,b)=>a.monat.localeCompare(b.monat)).map(e=>({...e, barSumme:Math.round(e.barSumme*100)/100, karteSumme:Math.round(e.karteSumme*100)/100}))}; }
+function ablZeile(f, mitMonat){ const d=document.createElement("div"); d.className="afile"; const ext=String(f.name).split(".").pop().toUpperCase();
+  const ic=document.createElement("span"); ic.className="ic"; ic.textContent=ext.slice(0,4); const nm=document.createElement("div"); nm.className="nm"; nm.textContent=f.name;
+  const sm=document.createElement("small"); sm.textContent=[ART_TXT[f.art]||"", mitMonat&&f.monat?mLabel(f.monat):"", f.created_at?new Date(f.created_at).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"", groesseTxt(f.groesse||0), f.gesendet_an?"gesendet an "+f.gesendet_an:""].filter(Boolean).join(" · "); nm.append(sm);
+  const dl=document.createElement("a"); dl.className="btn"; dl.href="/api/ablage/"+f.id; dl.textContent="Herunterladen"; dl.setAttribute("download", f.name);
+  d.append(ic,nm,dl); return d; }
+function ablMailBox(ids, vorschlag, wo){ const box=document.createElement("div"); box.className="amail";
+  const t=document.createElement("b"); t.textContent=`${ids.length===1?"Diese Datei":"Diese "+ids.length+" Dateien"} per E-Mail senden?`;
+  const inp=document.createElement("input"); inp.type="email"; inp.placeholder="E-Mail-Adresse, z. B. vom Steuerberater"; inp.value=vorschlag||"";
+  const hin=document.createElement("span"); hin.className="hint"; hin.textContent="Erst wenn du auf „Ja, senden“ tippst, geht die E-Mail raus. Absender ist die App, Antworten gehen an deine Adresse aus den Einstellungen.";
+  const row=document.createElement("div"); row.className="row"; const ja=document.createElement("button"); ja.className="btn primary"; ja.type="button"; ja.textContent="Ja, senden"; const nein=document.createElement("button"); nein.className="btn ghost"; nein.type="button"; nein.textContent="Nicht senden";
+  const msg=document.createElement("span"); msg.className="hint";
+  const knopf=()=>{ ja.textContent = inp.value.trim() ? "Ja, an "+inp.value.trim()+" senden" : "Ja, senden"; }; inp.oninput=knopf; knopf();
+  nein.onclick=()=>box.remove();
+  ja.onclick=async()=>{ const an=inp.value.trim(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(an)){ msg.textContent="Bitte eine gültige E-Mail-Adresse eintragen."; return; } ja.disabled=true; msg.textContent="Wird gesendet …";
+    try { const r=await fetch("/api/ablage/senden",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({ids, an, replyTo:datevCfg.mailVon||""})}); const j=await r.json(); if(!r.ok) throw new Error(j.error||r.status);
+      box.replaceChildren(Object.assign(document.createElement("b"),{textContent:`✓ Gesendet an ${an}.`})); box.style.borderColor="var(--accent)"; box.style.background="var(--accent-soft)";
+      if (!stbMail() && wo==="steuerberater") stbSpeichern(an); }
+    catch(e){ msg.textContent="Nicht gesendet: "+(e?.message||e); ja.disabled=false; } };
+  row.append(ja,nein); box.append(t,inp,row,msg,hin); return box; }
+async function stbSpeichern(v){ try { await ecol.doc("datev").update({stbMail:v}); datevCfg.stbMail=v; } catch(e){ try { await ecol.doc("datev").set({...datevCfg, stbMail:v}); datevCfg.stbMail=v; } catch(e2){} } }
+let askLaeuft=false;
+async function askFragen(text){ text=String(text||"").trim(); if (!text || askLaeuft) return; askLaeuft=true; const out=$("#askOut"); out.hidden=false; out.replaceChildren(); $("#askGo").disabled=true;
+  const zeile=(t,c)=>{ const p=document.createElement("div"); p.className=c||"st"; p.textContent=t; out.append(p); return p; };
+  zeile("„"+text+"“","st"); const st=zeile("Einen Moment, ich verstehe deinen Wunsch …");
+  try { const r=await fetch("/api/assistent",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({text, kontext:ablKontext()})}); const j=await r.json(); if(!r.ok) throw new Error(j.error||r.status);
+    st.remove(); zeile(j.antwort||"Erledigt.","aw");
+    const alle=[], leer=[];
+    for (const [i,a] of j.aufgaben.entries()){ const s2=zeile(`${i+1}/${j.aufgaben.length}: ${ART_TXT[a.art]||a.art}, ${mLabel(a.monat)} wird erstellt …`);
+      try { const e=await ablErstellen(a, text); if (e.dateien.length){ s2.remove(); for (const f of e.dateien){ alle.push(f); out.append(ablZeile({...f, created_at:null}, true)); } } else { s2.textContent=`${ART_TXT[a.art]||a.art}, ${mLabel(a.monat)}: ${e.meldung||"keine Daten."}`; leer.push(a); } }
+      catch(e){ s2.textContent=`${ART_TXT[a.art]||a.art}, ${mLabel(a.monat)}: fehlgeschlagen (${e?.message||e}).`; } }
+    if (alle.length){ zeile(`✓ ${alle.length} Datei${alle.length===1?"":"en"} in „Meine Dateien“ abgelegt.`,"aw"); ablZaehlen();
+      if (j.an) out.append(ablMailBox(alle.map(f=>f.id), j.an==="steuerberater" ? stbMail() : j.an, j.an));
+      else { const b=document.createElement("button"); b.className="btn ghost"; b.type="button"; b.textContent="Per E-Mail senden"; b.onclick=()=>{ b.replaceWith(ablMailBox(alle.map(f=>f.id), stbMail(), "steuerberater")); }; out.append(b); } } }
+  catch(e){ st.textContent="Das hat nicht geklappt: "+(e?.message||e); }
+  finally { askLaeuft=false; $("#askGo").disabled=false; $("#askIn").value=""; } }
+$("#askGo").onclick=()=>{ const v=$("#askIn").value; askFragen(v); };
+$("#askIn").addEventListener("keydown", e=>{ if (e.key==="Enter"){ e.preventDefault(); askFragen($("#askIn").value); } });
+document.querySelectorAll(".askchips .chip").forEach(c=>c.onclick=()=>{ $("#askIn").value=c.textContent; askFragen(c.textContent); });
+// Spracheingabe über die Spracherkennung des Browsers (Chrome, Edge, Safari)
+{ const SR=window.SpeechRecognition||window.webkitSpeechRecognition, mic=$("#btnMic"); let rec=null, text="";
+  if (!SR){ mic.onclick=()=>{ $("#askIn").focus(); toast("Spracheingabe geht in diesem Browser nicht. Auf dem iPhone die Diktier-Taste der Tastatur nutzen, oder in Chrome/Safari öffnen."); }; }
+  else mic.onclick=()=>{ if (rec){ rec.stop(); return; } rec=new SR(); rec.lang="de-DE"; rec.interimResults=true; rec.continuous=false; text="";
+    rec.onresult=e=>{ let t=""; for (const r of e.results) t+=r[0].transcript; text=t; $("#askIn").value=t; };
+    rec.onerror=e=>{ if (e.error==="not-allowed"||e.error==="service-not-allowed") toast("Bitte das Mikrofon für diese Seite erlauben (Schloss-Symbol links neben der Adresse)."); else if (e.error!=="no-speech" && e.error!=="aborted") toast("Spracheingabe: "+e.error); };
+    rec.onend=()=>{ rec=null; mic.classList.remove("an"); $("#askMic").hidden=true; if (text.trim()) askFragen(text); };
+    try { rec.start(); mic.classList.add("an"); $("#askMic").hidden=false; } catch(e){ rec=null; } }; }
+// Meine Dateien
+const abldlg=$("#abldlg");
+async function ablZaehlen(){ try { const r=await fetch("/api/ablage"); if (!r.ok) return; const j=await r.json(); $("#ablN").textContent=j.dateien.length||""; return j; } catch(e){} }
+async function ablZeigen(){ const box=$("#ablList"); box.textContent="Wird geladen …"; const j=await ablZaehlen(); box.replaceChildren(); if (!j){ box.textContent="Konnte nicht geladen werden."; return; }
+  if (!j.dateien.length){ box.append(Object.assign(document.createElement("p"),{className:"hint",textContent:"Noch keine Dateien. Tippe oben auf das Mikrofon und sag zum Beispiel: „Kassenbuch Oktober als DATEV-Datei“."})); $("#ablSum").textContent=""; return; }
+  const g=new Map(); for (const f of j.dateien){ const k=f.monat||"ohne"; if (!g.has(k)) g.set(k,[]); g.get(k).push(f); }
+  for (const k of [...g.keys()].sort().reverse()){ box.append(Object.assign(document.createElement("div"),{className:"ablgrp",textContent:k==="ohne"?"Ohne Monat":mLabel(k)}));
+    for (const f of g.get(k)){ const z=ablZeile(f,false); const se=document.createElement("button"); se.type="button"; se.className="btn ghost"; se.textContent="Senden";
+      se.onclick=()=>{ const ex=z.nextElementSibling; if (ex && ex.classList.contains("amail")){ ex.remove(); return; } z.after(ablMailBox([f.id], stbMail(), "steuerberater")); };
+      const lo=document.createElement("button"); lo.type="button"; lo.className="btn danger"; lo.textContent="Löschen";
+      lo.onclick=async()=>{ if (!lo.classList.contains("armed")){ lo.classList.add("armed"); lo.textContent="Wirklich?"; setTimeout(()=>{ lo.classList.remove("armed"); lo.textContent="Löschen"; },5000); return; }
+        await fetch("/api/ablage/"+f.id,{method:"DELETE"}); ablZeigen(); };
+      z.append(se,lo); box.append(z); } }
+  $("#ablSum").textContent=`${j.dateien.length} Datei${j.dateien.length===1?"":"en"}`; }
+$("#btnAblage").onclick=()=>{ $("#ablStb").value=stbMail(); abldlg.showModal(); ablZeigen(); };
+$("#ablClose").onclick=$("#ablOk").onclick=()=>abldlg.close();
+$("#ablStb").onchange=()=>{ const v=$("#ablStb").value.trim(); if (!v || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)){ stbSpeichern(v); toast(v?"Steuerberater-Adresse gespeichert.":"Steuerberater-Adresse entfernt."); } else toast("Bitte eine gültige E-Mail-Adresse eintragen."); };
+setTimeout(ablZaehlen, 2500);
 // Kurzbefehl-Dialog
 const scdlg=$("#scdlg");
 $("#btnShortcut").onclick=()=>{ $("#scUrl").value=location.origin+"/api/upload"; $("#scTokBox").hidden=true; $("#scMsg").hidden=true; scdlg.showModal(); };
