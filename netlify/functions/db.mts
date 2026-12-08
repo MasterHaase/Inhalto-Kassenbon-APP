@@ -37,7 +37,7 @@ export default async (req: Request, context: Context) => {
   if (!sameOrigin(req)) return json({ error: "Nicht erlaubt." }, 403);
   const { col, id } = context.params;
   if (!COLS.has(col)) return json({ error: "Unbekannte Sammlung." }, 404);
-  const who = await readSession(context);
+  const who = await readSession(context, req);
   // Datenübernahme per IMPORT_TOKEN: Firma aus Kopf x-tenant (Standard: erste Firma)
   const viaToken = !who && id === "_import" && importAllowed(req);
   if (!who && !viaToken) return unauthorized();

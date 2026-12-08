@@ -9,7 +9,7 @@ import type { Config, Context } from "@netlify/functions";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { dbx } from "../lib/db.mts";
 import { holen } from "../lib/speicher.mts";
-import { readSession, json, unauthorized, sameOrigin, gesperrt } from "../lib/auth.mts";
+import { readSession, json, unauthorized, sameOrigin, gesperrt, demoNein } from "../lib/auth.mts";
 import { mailReady, sendeMail, adressen, heuteGesendet, protokoll, MAX_ANHANG, MAILS_PRO_TAG } from "../lib/mail.mts";
 import { vapid, pushAn } from "../lib/push.mts";
 import { zusammenfassung } from "../lib/erinnerung.mts";
@@ -47,9 +47,10 @@ export default async (req: Request, context: Context) => {
   }
 
   if (!sameOrigin(req)) return json({ error: "Nicht erlaubt." }, 403);
-  const who = await readSession(context);
+  const who = await readSession(context, req);
   if (!who) return unauthorized();
   if (who.gesperrt) return gesperrt();
+  if (who.demo && req.method !== "GET") return demoNein();
 
   if (aktion === "info" && req.method === "GET") {
     const e = (await db.sql`SELECT aktiv, rhythmus, wochentag, stunde, email, push FROM erinnerung WHERE uid = ${who.uid}`)[0] || null;

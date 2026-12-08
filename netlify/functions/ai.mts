@@ -18,11 +18,16 @@ function extractJson(text: string): unknown {
 
 export default async (req: Request, context: Context) => {
   if (!sameOrigin(req)) return json({ error: "Nicht erlaubt." }, 403);
-  const who = await readSession(context);
+  const who = await readSession(context, req);
   if (!who) return unauthorized();
   if (who.gesperrt) return gesperrt();
   if (req.method === "GET") return json({ images: { maxCount: MAX_IMAGES } });
   if (req.method !== "POST") return json({ error: "Methode nicht erlaubt." }, 405);
+  // Demo: höchstens 30 Auslesungen im Monat (Kosten begrenzen)
+  if (who.demo) {
+    const n = Number((await dbx().sql`SELECT ai_calls FROM usage WHERE tenant_id = ${who.tenant} AND monat = ${new Date().toISOString().slice(0, 7)}`)[0]?.ai_calls || 0);
+    if (n >= 30) return json({ error: "In der Demo sind höchstens 30 Belege zum Auslesen möglich. Für mehr bitte einen eigenen Zugang anlegen." }, 429);
+  }
   // EU-Betrieb: Sind Bedrock-Zugangsdaten hinterlegt, läuft das Auslesen über Amazon Bedrock mit EU-Profil
   // (Anfrage aus Frankfurt, Verarbeitung nur in EU-Rechenzentren). Sonst über die Anthropic-API.
   const bk = Netlify.env.get("BEDROCK_ACCESS_KEY_ID"), bs = Netlify.env.get("BEDROCK_SECRET_ACCESS_KEY");

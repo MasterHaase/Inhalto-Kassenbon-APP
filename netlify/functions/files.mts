@@ -29,7 +29,7 @@ function importAllowed(req: Request): boolean {
 export default async (req: Request, context: Context) => {
   if (!sameOrigin(req)) return json({ error: "Nicht erlaubt." }, 403);
   const importing = importAllowed(req);
-  const who = (await readSession(context)) || (req.method === "POST" ? await userFromToken(req) : null);
+  const who = (await readSession(context, req)) || (req.method === "POST" ? await userFromToken(req) : null);
   if (!who && !importing) return unauthorized();
   if (who?.gesperrt) return gesperrt();
   const user = who ? who.uid : "import";

@@ -60,7 +60,7 @@ const TOOL = {
 
 export default async (req: Request, context: Context) => {
   if (!sameOrigin(req)) return json({ error: "Nicht erlaubt." }, 403);
-  const who = await readSession(context);
+  const who = await readSession(context, req);
   if (!who) return unauthorized();
   if (who.gesperrt) return gesperrt();
   if (req.method !== "POST") return json({ error: "Methode nicht erlaubt." }, 405);

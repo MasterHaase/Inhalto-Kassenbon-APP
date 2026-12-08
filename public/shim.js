@@ -141,7 +141,8 @@
         <label class="kbl-code" hidden>Code aus der Authenticator-App<input name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="123456"></label>
         <p class="kbl-err" hidden></p>
         <button type="submit">Anmelden</button>
-        <p class="kbl-buy">Noch keinen Zugang? <a href="kaufen.html">App kaufen</a></p></form>`;
+        <p class="kbl-buy">Noch keinen Zugang? <a href="kaufen.html">App kaufen</a></p>
+        <p class="kbl-legal"><a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a> · <a href="agb.html">AGB</a> · <a href="avv.html">AVV</a></p></form>`;
       document.body.append(el);
       el.querySelector("form").addEventListener("submit", async ev => {
         ev.preventDefault(); const f = ev.target; const err = el.querySelector(".kbl-err"); err.hidden = true;
@@ -157,7 +158,7 @@
             el.dataset.ticket = b.ticket; f.name.closest("label").hidden = true; el.querySelector(".kbl-pw").hidden = true;
             const c = el.querySelector(".kbl-code"); c.hidden = false; f.code.required = true; f.code.value = ""; f.code.focus(); btn.textContent = "Bestätigen"; return;
           }
-          window.kbUser = b.user; window.kbMe = b; el.remove(); if (b.gesperrt) { showBlocked(); return; } loginResolve(); for (const f2 of feeds.values()) f2.sync();
+          window.kbUser = b.user; window.kbMe = b; demoHinweis(b); el.remove(); if (b.gesperrt) { showBlocked(); return; } loginResolve(); for (const f2 of feeds.values()) f2.sync();
         } catch (e) { err.textContent = e.message; err.hidden = false; } finally { btn.disabled = false; }
       });
     }
@@ -173,11 +174,17 @@
       <button type="button" onclick="kbLogout()" style="padding:10px 16px;border-radius:10px;border:1px solid #ccc;background:#fff">Abmelden</button></div>`;
     document.body.append(el);
   }
+  // Hinweis in Demo-Firmen: Beispieldaten, nichts wird verschickt
+  function demoHinweis(me) {
+    if (!me || !me.demo || document.getElementById("kbDemo")) return;
+    const go = () => { const d = document.createElement("div"); d.id = "kbDemo"; d.textContent = "Demo mit Beispielbelegen · es wird nichts verschickt"; document.body.append(d); };
+    document.body ? go() : document.addEventListener("DOMContentLoaded", go);
+  }
   window.kbLogout = async () => { await fetch("/api/session/logout", { method: "POST" }); location.reload(); };
 
   (async () => {
     const r = await fetch("/api/session/me", { credentials: "same-origin" }).catch(() => null);
-    if (r && r.ok) { const me = await r.json(); window.kbUser = me.user; window.kbMe = me; if (me.gesperrt) { const go = () => showBlocked(); document.body ? go() : document.addEventListener("DOMContentLoaded", go); return; } loginResolve(); }
+    if (r && r.ok) { const me = await r.json(); window.kbUser = me.user; window.kbMe = me; demoHinweis(me); if (me.gesperrt) { const go = () => showBlocked(); document.body ? go() : document.addEventListener("DOMContentLoaded", go); return; } loginResolve(); }
     else if (document.body) showLogin(); else document.addEventListener("DOMContentLoaded", () => showLogin());
   })();
 

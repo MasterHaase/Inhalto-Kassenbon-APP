@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Einladung · Inhalto Kassenbon-App</title>
+<meta name="theme-color" content="#0f6b5a">
+<link rel="icon" href="logo.svg">
+<link rel="apple-touch-icon" href="icon-180.png?v=2">
+<style>
+:root{--bg:#eef1ef;--paper:#fff;--ink:#18241f;--muted:#5d6b65;--line:#d5ddd9;--accent:#0f6b5a;--soft:#d9efe9;--err:#8a1f1f;--errbg:#fbe9e9}
+@media (prefers-color-scheme:dark){:root{--bg:#111816;--paper:#1a2421;--ink:#e6eeea;--muted:#9aaba4;--line:#2c3a35;--accent:#3fb59b;--soft:#16352d;--err:#f2b8b8;--errbg:#3a1d1d}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:520px;margin:0 auto;padding:16px 16px 40px}
+header{display:flex;align-items:center;gap:12px;margin:6px 0 22px}
+header img{width:44px;height:44px;border-radius:11px}
+header b{flex:1;font-size:1.1rem}
+h1{font-size:1.5rem;line-height:1.2;margin:0 0 8px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 2px 10px rgba(0,0,0,.05)}
+.sub{color:var(--muted);font-size:.95rem;margin:0 0 16px}
+label{display:grid;gap:4px;font-size:.82rem;font-weight:600;color:var(--muted);margin:0 0 12px}
+input[type=text],input[type=email],input[type=password]{font:inherit;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink);width:100%}
+input[readonly]{background:var(--bg)}
+label.chk{display:flex;gap:8px;align-items:flex-start;font-weight:500;color:var(--ink);font-size:.88rem}
+label.chk input{margin-top:3px}
+a{color:var(--accent)}
+button{font:inherit;font-weight:700;width:100%;padding:14px;border-radius:12px;border:0;background:var(--accent);color:#fff;cursor:pointer;font-size:1.05rem}
+button:disabled{opacity:.6}
+.msg{padding:10px 12px;border-radius:10px;margin:10px 0 0;font-size:.95rem}
+.msg.err{background:var(--errbg);color:var(--err)}
+.msg.ok{background:var(--soft)}
+footer{margin-top:30px;padding-top:16px;border-top:1px solid var(--line);font-size:.88rem;color:var(--muted);display:flex;flex-wrap:wrap;gap:8px 18px}
+footer a{color:var(--muted)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <header><img src="logo.svg" alt=""><b>Inhalto Kassenbon-App</b></header>
+  <div class="card">
+    <div id="laden"><p class="sub">Einladung wird geprüft …</p></div>
+    <form id="fEin" hidden autocomplete="on">
+      <h1 id="titel">Zugang einrichten</h1>
+      <p class="sub" id="untertitel"></p>
+      <label id="lFirma">Firma<input type="text" name="firma" autocomplete="organization"></label>
+      <label>Dein Name<input type="text" name="name" autocomplete="name"></label>
+      <label>E-Mail (damit meldest du dich an)<input type="email" name="email" autocomplete="username" required></label>
+      <label>Passwort (mindestens 10 Zeichen)<input type="password" name="passwort" autocomplete="new-password" minlength="10" required></label>
+      <label class="chk" id="lAgb"><input type="checkbox" name="agb"> <span>Ich habe die <a href="agb.html" target="_blank">AGB</a>, die <a href="datenschutz.html" target="_blank">Datenschutzhinweise</a> und den <a href="avv.html" target="_blank">Vertrag zur Auftragsverarbeitung (AVV)</a> gelesen und bin einverstanden. Das Angebot richtet sich nur an Unternehmer.</span></label>
+      <button type="submit">Zugang anlegen</button>
+      <p class="msg err" id="mEin" hidden></p>
+    </form>
+    <div id="fehler" hidden><h1>Link nicht gültig</h1><p class="msg err" id="fehlerTxt"></p><p class="sub" style="margin-top:14px">Schon einen Zugang? <a href="./">Zur Anmeldung</a></p></div>
+    <div id="fertig" hidden><h1>Fertig!</h1><p id="fertigTxt"></p><button type="button" onclick="location.href='./'">Zur App</button>
+      <p class="sub" style="margin:12px 0 0">Tipp: Unter „Konto“ in der App kannst du die Zwei-Faktor-Anmeldung einschalten.</p></div>
+  </div>
+  <footer>
+    <span>Anbieter: optimum24 Haase &amp; Haase GbR</span>
+    <a href="impressum.html">Impressum</a>
+    <a href="datenschutz.html">Datenschutz</a>
+    <a href="agb.html">AGB</a>
+    <a href="avv.html">Auftragsverarbeitung (AVV)</a>
+  </footer>
+</main>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// Der Schlüssel steht hinter dem # und geht so nie in Server-Protokolle
+const token = decodeURIComponent(location.hash.slice(1));
+let info = null;
+const fehler = t => { $("#laden").hidden = true; $("#fEin").hidden = true; $("#fehler").hidden = false; $("#fehlerTxt").textContent = t; };
+
+(async () => {
+  if (!token) return fehler("Im Link fehlt der Einladungsschlüssel. Bitte den ganzen Link aus der Nachricht öffnen.");
+  try {
+    const r = await fetch("/api/einladung/info", { headers: { "x-einladung": token } });
+    const b = await r.json().catch(() => ({}));
+    if (!r.ok) return fehler(b.error || "Der Link ist nicht gültig.");
+    info = b; const f = $("#fEin");
+    if (b.art === "team") {
+      $("#titel").textContent = "Einladung zu " + (b.firma || "einer Firma");
+      $("#untertitel").textContent = "Du wirst ins Team aufgenommen und siehst danach die Belege dieser Firma. Lege dafür deinen eigenen Login an.";
+      $("#lFirma").hidden = true; $("#lAgb").hidden = true;
+    } else {
+      $("#titel").textContent = "Deine Kassenbon-App einrichten";
+      $("#untertitel").textContent = "Lege den Zugang für deine Firma an. Deine Belege sind nur für dich und dein Team sichtbar.";
+      f.firma.value = b.firma || ""; f.firma.required = true; f.agb.required = true;
+    }
+    if (b.email) { f.email.value = b.email; f.email.readOnly = b.emailFest; }
+    $("#laden").hidden = true; f.hidden = false;
+  } catch (e) { fehler("Die Einladung konnte gerade nicht geprüft werden. Bitte Seite neu laden."); }
+})();
+
+$("#fEin").addEventListener("submit", async ev => {
+  ev.preventDefault(); const f = ev.target, m = $("#mEin"), btn = f.querySelector("button"); m.hidden = true; btn.disabled = true;
+  try {
+    const r = await fetch("/api/einladung/annehmen", { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ token, firma: f.firma.value, name: f.name.value, email: f.email.value, passwort: f.passwort.value, agb: f.agb.checked }) });
+    const b = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(b.error || "Das hat nicht geklappt. Bitte noch einmal versuchen.");
+    history.replaceState(null, "", "einladung.html");
+    f.hidden = true; $("#fertig").hidden = false;
+    $("#fertigTxt").innerHTML = `Dein Zugang <b>${esc(b.email)}</b> für <b>${esc(b.firma || "")}</b> ist eingerichtet und du bist angemeldet.`;
+  } catch (e) { m.textContent = e.message; m.hidden = false; btn.disabled = false; }
+});
+</script>
+</body>
+</html>

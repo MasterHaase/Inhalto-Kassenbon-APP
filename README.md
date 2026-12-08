@@ -12,6 +12,16 @@ Kassenbelege scannen, mit Claude auslesen, prüfen und pro Monat für das Kassen
   - `ai`: Bon auslesen mit Claude
   - `upload`: Eingang für den iPhone-Kurzbefehl
 - `netlify/database/migrations/`: Datenbankschema; wird beim Deploy automatisch angewendet
+- `docs/API.md`: Schnittstelle für Apps (Anmeldung per Token, Firmen, Einladungen), Grundlage für die Store-App
+
+## Mehrere Firmen (Kunden)
+
+- Jede Firma hat eigene, getrennte Daten. Der Server leitet die Firma immer aus der Anmeldung ab.
+- Betreiber (erster fester Login bzw. `SUPERADMINS`) verwaltet unter **Konto → Kunden**: Kunden anlegen,
+  Einladungslinks für neue Firmen, Demo-Zugänge mit Beispielbelegen, Sperren, Datensicherung.
+- Inhaber einer Firma laden ihr Team unter **Konto → Team** ein (Startpasswort oder Einladungslink).
+- Demo-Firmen: Beispielbelege aus `netlify/lib/demo-belege.json` (neu erzeugen mit `python3 scripts/demo-belege.py`),
+  kein Versand nach außen, höchstens 30 Auslesungen im Monat, laufen nach der gewählten Zeit ab.
 
 ## Umgebungsvariablen (in Netlify unter Project configuration → Environment variables)
 
