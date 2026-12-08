@@ -71,6 +71,8 @@ header.top{display:flex;align-items:center;justify-content:space-between;gap:12p
 .amail .row{display:flex;gap:8px;flex-wrap:wrap}
 .ablgrp{font-weight:800;margin:10px 0 2px;font-size:.95rem}
 .nurhandy{display:none!important}
+.kbnIn{width:6.5em}
+@media (max-width:700px){ .kbnApp{display:none} .kbnIn{width:4.6em;padding:6px} #kbnBody td{padding:6px 3px} }
 @media (max-width:700px){
   .nurhandy{display:inline-flex!important}
   .ask{padding:8px;gap:8px;border-width:1px}
@@ -393,7 +395,7 @@ dialog::backdrop{background:rgba(10,20,16,.55)}
     <p class="status" id="exStatus"></p>
     <div class="exnew" id="exMailBox" hidden><button class="btn primary" type="button" id="exSend" hidden>Jetzt per E-Mail senden</button><button class="btn" type="button" id="exMail">E-Mail-Entwurf für Outlook (.eml)</button><label><input type="checkbox" id="exMailImgs" checked> Belegbilder mitschicken (verkleinert)</label><span class="hint" id="exMailTxt" style="margin:0;flex-basis:100%"></span></div>
     <p class="exinfo" id="exInfo"><span id="exInfoTxt"></span><button class="btn small ghost" type="button" id="exMarkAll">Alle als exportiert markieren</button></p>
-    <button class="btn small" type="button" id="btnDatev">DATEV-Einstellungen (Kontenrahmen, Konten, Berater-Nr.)</button> <button class="btn small" type="button" id="btnKbApi">Kassenbuch-Schnittstelle (API)</button> <button class="btn small" type="button" id="btnDvUp">Belege an DATEV (Kasse, Karte, Bank)</button> <button class="btn small" type="button" id="btnPf">Rechnungen aus dem Postfach</button> <button class="btn small" type="button" id="btnPr">Versand-Protokoll</button>
+    <button class="btn small" type="button" id="btnDatev">DATEV-Einstellungen (Kontenrahmen, Konten, Berater-Nr.)</button> <button class="btn small" type="button" id="btnKbNr">Kassenbuch-Nummern (eintragen / Liste einlesen)</button> <button class="btn small" type="button" id="btnKbApi">Kassenbuch-Schnittstelle (API)</button> <button class="btn small" type="button" id="btnDvUp">Belege an DATEV (Kasse, Karte, Bank)</button> <button class="btn small" type="button" id="btnPf">Rechnungen aus dem Postfach</button> <button class="btn small" type="button" id="btnPr">Versand-Protokoll</button>
     <button class="btn small ghost" type="button" id="btnBildPruef">Bilder prüfen</button> <button class="btn small ghost" type="button" id="btnBildZu">Alte Bilder zuordnen</button> <button class="btn small ghost" type="button" id="btnNtSam">Alte Bar-Bons nachtragen</button> <button class="btn small ghost" type="button" id="btnAbg">Abgleich mit DATEV-Konto (offene Belege 1370)</button><pre class="hint" id="bildPruef" hidden style="white-space:pre-wrap;user-select:all"></pre>
     <p class="notice">Hinweis: Diese App bereitet Belege für DATEV vor. Sie ist selbst kein GoBD-konformes Kassenbuch. Das Kassenbuch wird in der Hotelsoftware geführt. Belegnummern werden beim Export je Monat nach Datum vergeben. Nachgereichte Belege bekommen danach die nächste freie Nummer, bereits exportierte behalten ihre.</p>
   </section>
@@ -435,6 +437,7 @@ dialog::backdrop{background:rgba(10,20,16,.55)}
         <div class="fld" data-k="mwst19"><label for="fM19">USt 19 % (€)</label><input id="fM19" inputmode="decimal" placeholder="0,00"></div>
         <div class="fld" data-k="mwst7"><label for="fM7">USt 7 % (€)</label><input id="fM7" inputmode="decimal" placeholder="0,00"></div>
         <div class="fld" data-k="rechnungsnr"><label for="fBnr" id="fBnrLbl">Bon-Nr. vom Beleg</label><input id="fBnr"></div>
+        <div class="fld" id="fKbNrBox"><label for="fKbNr">Kassenbuch-Nr. (aus der Hotelsoftware)</label><input id="fKbNr" inputmode="numeric" maxlength="36" placeholder="z. B. 1234"></div>
         <div class="fld reOnly" data-k="faellig"><label for="fFaellig">Fällig am</label><input type="date" id="fFaellig"></div>
         <div class="fld reOnly" data-k="konto"><label for="fKonto">Aufwandskonto</label><input id="fKonto" inputmode="numeric" maxlength="8" placeholder="sonst nach Kategorie"></div>
         <div class="fld reOnly" data-k="kreditor"><label for="fKred">Kreditor (optional)</label><input id="fKred" inputmode="numeric" maxlength="9" placeholder="sonst Sammelkonto"></div>
@@ -668,6 +671,22 @@ Erwartete Antwort: HTTP 2xx. Beim Test ist "test": true und "buchungen" leer.</p
       <input type="file" id="abgFile" accept="application/pdf,.pdf" multiple hidden>
     </div>
     <div class="dfoot"><button class="btn primary" type="button" id="abgWahl">1. DATEV-Liste (PDF) wählen</button><button class="btn ghost" type="button" id="abgNeu" hidden>Neu abgleichen</button><span class="sp"></span><button class="btn ghost" type="button" id="abgXls" disabled>Als Excel</button><button class="btn ghost" type="button" id="abgPdf" disabled>Als PDF</button><button class="btn" type="button" id="abgSend" hidden>Gefundene an DATEV senden</button></div>
+  </div>
+</dialog>
+<dialog id="kbndlg">
+  <div class="dlg">
+    <div class="dhead"><h3>Kassenbuch-Nummern</h3><button class="iconbtn" type="button" id="kbnClose" aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="dbody">
+      <p class="hint">Die Hotelsoftware vergibt eigene Belegnummern. Trag sie hier ein, dann steht im DATEV-Import (Belegfeld 1) dieselbe Nummer wie im Kassenbuch und der Steuerberater muss nichts mehr von Hand zuordnen. Die App-Nummer steht dann in Belegfeld 2.</p>
+      <p class="hint" id="kbnSum"></p>
+      <div class="prwrap" style="max-height:52vh" id="kbnListe"><table class="prtab"><thead><tr><th>Datum</th><th>Händler</th><th class="r">Betrag</th><th class="kbnApp">App-Nr.</th><th>Kassenbuch-Nr.</th></tr></thead><tbody id="kbnBody"></tbody></table></div>
+      <div id="kbnImp" hidden>
+        <p class="hint" id="kbnImpSum"></p>
+        <div class="prwrap" style="max-height:52vh"><table class="prtab"><thead><tr><th>Aus der Liste</th><th class="r">Betrag</th><th>Kassenbuch-Nr.</th><th>Beleg in der App</th></tr></thead><tbody id="kbnImpBody"></tbody></table></div>
+      </div>
+      <input type="file" id="kbnFile" accept=".xlsx,.xls,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>
+    </div>
+    <div class="dfoot"><button class="btn" type="button" id="kbnWahl">Liste einlesen (Excel/CSV)</button><button class="btn ghost" type="button" id="kbnZurueck" hidden>Zurück</button><span class="sp"></span><button class="btn primary" type="button" id="kbnUebern" hidden>Übernehmen</button><button class="btn primary" type="button" id="kbnFertig">Fertig</button></div>
   </div>
 </dialog>
 <dialog id="abldlg">
@@ -1351,7 +1370,7 @@ function openDlg(id){
   renderPos(b);
   $("#fDatum").value=b.datum||""; $("#fBetrag").value=fmtN(b.betrag); $("#fHaendler").value=b.haendler||""; fillKat(b.kategorie||b.beschreibung||""); $("#fArt").value=b.artikel||"";
   const m19=(b.mwst||[]).find(m=>m.satz===19), m7=(b.mwst||[]).find(m=>m.satz===7);
-  $("#fM19").value=fmtN(m19?.steuer); $("#fM7").value=fmtN(m7?.steuer); $("#fBnr").value=b.belegnummer||""; $("#fQuelle").value=b.quelle||"foto";
+  $("#fM19").value=fmtN(m19?.steuer); $("#fM7").value=fmtN(m7?.steuer); $("#fBnr").value=b.belegnummer||""; $("#fKbNr").value=b.kbNr||""; $("#fKbNrBox").hidden=istRe(b); $("#fQuelle").value=b.quelle||"foto";
   $("#fNt").checked = !!b.buchungsdatum || (!b.nachtragAus && !!nachtragVorschlag(b)); $("#fNtDat").value = b.buchungsdatum || nachtragVorschlag({...b, bereich:b.bereich}) || tagVon(Date.now()); ntSicht();
   setZ(b.zahlart); $("#fKarte").value=b.karteEnd||""; $("#fEinl").checked = !b.einlageAus; $("#fEinlTxt").textContent = "Lebensmittel und Getränke als Einlage in die Firma" + (b._einlageSum>0 ? ` (${fmtE(b._einlageSum)})` : b.bereich==="privat" ? " (auf diesem Bon keine gefunden)" : ""); setB(b._entnahme ? "gk" : b.bereich); bereichTouched=false; $("#fNeuKarte").value=""; updNeuKarte();
   const uns = new Set(b.geprueft ? [] : (b.unsicher||[]).map(k=>k==="lieferant"?"haendler":k));
@@ -1427,7 +1446,7 @@ $("#dSave").onclick=async()=>{
     einlageAus: bB==="privat" ? !$("#fEinl").checked : false, bereich: bB, bereichManuell: (curZ==="bar"||curZ==="privatkarte") ? true : (!autoB ? isKarte(curZ) || bB==="privat" : bB!==autoB) };
   if (Array.isArray(cur.positionen) && cur.positionen.length){ const np=cur.positionen.map(p=>({...p})); document.querySelectorAll("#fPos select").forEach(sel=>{ const p=np[+sel.dataset.i]; if (p) p.kategorie=sel.value||null; }); extra.positionen=np; }
   const upd={ ...extra, datum, betrag, zahlart:curZ, haendler:$("#fHaendler").value.trim().slice(0,60), kategorie:$("#fKat").value, artikel:$("#fArt").value.trim().slice(0,120),
-    belegnummer:$("#fBnr").value.trim().slice(0,40), quelle:$("#fQuelle").value, mwst:mw, monat: cur.buchungsdatum ? cur.buchungsdatum.slice(0,7) : (datum?datum.slice(0,7):cur.monat), geprueft:true, unsicher:[], status: cur.status==="lesen"?"lesen":"fertig", hinweis:null };
+    belegnummer:$("#fBnr").value.trim().slice(0,40), kbNr:kbNrSauber($("#fKbNr").value)||null, quelle:$("#fQuelle").value, mwst:mw, monat: cur.buchungsdatum ? cur.buchungsdatum.slice(0,7) : (datum?datum.slice(0,7):cur.monat), geprueft:true, unsicher:[], status: cur.status==="lesen"?"lesen":"fertig", hinweis:null };
   { const vis=!$("#fNtBox").hidden, an=vis && $("#fNt").checked && /^\d{4}-\d{2}-\d{2}$/.test($("#fNtDat").value) && datum && $("#fNtDat").value > datum;
     upd.buchungsdatum = an ? $("#fNtDat").value : null; upd.nachtragAus = vis && !$("#fNt").checked;
     upd.monat = upd.buchungsdatum ? upd.buchungsdatum.slice(0,7) : (datum?datum.slice(0,7):cur.monat); }
@@ -1570,7 +1589,7 @@ function datevKbRows(kb){ const out=[], vk=kto(datevCfg.vkKasse||datevCfg.kasse)
   for (const b of kb){ if (!b.datum) continue; const [, mm, dd]=b.datum.split("-");
     for (const r of kontRows(b)){ if (!r.brutto) continue; const einl = r.art==="Einlage (Privatbon)";
       // Konto = Verrechnungskonto Kasse (bzw. Privateinlage), Haben = Ausgabe; Gegenkonto = Sachkonto mit Vorsteuer-Schlüssel
-      out.push({umsatz:r.brutto, sh: r.brutto>=0 ? "H" : "S", konto: einl ? kto(r.gegen||datevCfg.einlage) : (r.gegen||vk), gegen: r.konto, bu: r.satz ? (BU[r.satz]||"") : "", datum: dd+mm, beleg: b.nr,
+      out.push({umsatz:r.brutto, sh: r.brutto>=0 ? "H" : "S", konto: einl ? kto(r.gegen||datevCfg.einlage) : (r.gegen||vk), gegen: r.konto, bu: r.satz ? (BU[r.satz]||"") : "", datum: dd+mm, beleg: b.kbNr||b.nr, beleg2: b.kbNr ? String(b.nr||"").slice(0,12) : "",
         text: (einl ? ["Einlage Privatbon", b.haendler, r.kat] : b.nachtrag ? [b.haendler] : [b.haendler, r.kat]).filter(Boolean).join(" ").slice(0,60)}); } }
   return out; }
 function datevKbCsv(kb){ return datevCsv(null, datevKbRows(kb), "Kassenbuch bar "+mLabel(curM)); }
@@ -1824,11 +1843,11 @@ function kbRows(list){ // Tabelle für Kassenbuch: Zeilen und Tagessummen
 function kbXlsx(list){
   if (!window.XLSX) throw new Error("Excel-Modul nicht geladen");
   const {rows, tot}=kbRows(list);
-  const a=[["Datum","Beleg-Nr.","Händler","Art","Buchung","Konto","Betrag","Bon-Nr."]];
+  const a=[["Datum","Beleg-Nr.","Händler","Art","Buchung","Konto","Betrag","Bon-Nr.","Kassenbuch-Nr."]];
   for (const x of rows){ if (x.sum){ a.push(["Summe "+fmtD(x.datum),"","","","","",x.brutto]); a.push([]); continue; }
-    a.push([fmtD(x.b.datum), x.b.nr, x.b.haendler||"", x.r.art, x.r.kat, x.r.konto, x.r.brutto, x.b.belegnummer||""]); }
+    a.push([fmtD(x.b.datum), x.b.nr, x.b.haendler||"", x.r.art, x.r.kat, x.r.konto, x.r.brutto, x.b.belegnummer||"", x.b.kbNr||""]); }
   a.push([]); a.push(["Summe Ausgaben bar","","","","","",r2e(tot.aus)]); a.push(["Summe Privat aus Kasse (Privatentnahmen)","","","","","",r2e(tot.ent)]); a.push(["Summe Einlagen (Privatbons)","","","","","",r2e(tot.ein)]);
-  const wb=XLSX.utils.book_new(); const ws=XLSX.utils.aoa_to_sheet(a); ws["!cols"]=[{wch:16},{wch:12},{wch:22},{wch:18},{wch:26},{wch:9},{wch:10},{wch:12}];
+  const wb=XLSX.utils.book_new(); const ws=XLSX.utils.aoa_to_sheet(a); ws["!cols"]=[{wch:16},{wch:12},{wch:22},{wch:18},{wch:26},{wch:9},{wch:10},{wch:12},{wch:14}];
   XLSX.utils.book_append_sheet(wb,ws,"Kassenbuch "+curM); return XLSX.write(wb,{type:"array",bookType:"xlsx"});
 }
 function pdfHead(doc, title, sub){ doc.setFont("helvetica","bold"); doc.setFontSize(15); doc.text(title, 14, 16); doc.setFont("helvetica","normal"); doc.setFontSize(9.5); let y=22; for (const l of [].concat(sub||[])){ doc.text(l,14,y); y+=4.6; } return y+1; }
@@ -1838,8 +1857,8 @@ function kbPdf(list){
   const {jsPDF}=window.jspdf; const doc=new jsPDF({unit:"mm",format:"a4"}); const {rows, tot}=kbRows(list);
   const y=pdfHead(doc, "Kassenbuch-Liste "+mLabel(curM), [`Zum Eintragen in die Hotelsoftware. Ausgaben bar: ${fmtE(tot.aus)} · Privat aus Kasse: ${fmtE(tot.ent)} · Einlagen aus Privatbons: ${fmtE(tot.ein)}`, `Eine Zeile je Beleg: Wareneinkauf (Artikel 200) gegen Verrechnungskonto ${kto(datevCfg.vkKasse||datevCfg.kasse)}. Privat, Einlagen und Lohn als eigene Zeile.`, "Aufteilung nach Konten und Steuersätzen: siehe Kontierung. Einlage (Privatbon) = Lebensmittel/Getränke privat bezahlt."]);
   const body=[]; for (const x of rows){ if (x.sum){ body.push([{content:"Summe "+fmtD(x.datum), colSpan:5, styles:{fontStyle:"bold", fillColor:[232,240,237]}}, {content:fmtE(x.brutto), styles:{fontStyle:"bold", halign:"right", fillColor:[232,240,237]}}, {content:"", styles:{fillColor:[232,240,237]}}]); continue; }
-    body.push([fmtD(x.b.datum), x.b.nr, x.b.haendler||"", (x.r.art==="Ausgabe"||x.r.art==="Barauszahlung / Lohn" ? x.r.kat : x.r.art+(x.r.kat&&x.r.kat!=="Privatentnahme"?": "+x.r.kat:""))+(x.b.zahlart==="privatkarte"?" (private Karte, aus Kasse erstattet)":""), x.r.konto, fmtE(x.r.brutto), x.b.belegnummer||""]); }
-  doc.autoTable({startY:y, head:[["Datum","Nr.","Händler","Buchung","Konto","Betrag","Bon-Nr."]], body, styles:{fontSize:8.5, cellPadding:1.5}, headStyles:{fillColor:[15,107,90]}, columnStyles:{0:{cellWidth:19},1:{cellWidth:21},2:{cellWidth:42},3:{cellWidth:48},4:{cellWidth:15},5:{halign:"right",cellWidth:20},6:{fontSize:7}}});
+    body.push([fmtD(x.b.datum), x.b.nr, x.b.haendler||"", (x.r.art==="Ausgabe"||x.r.art==="Barauszahlung / Lohn" ? x.r.kat : x.r.art+(x.r.kat&&x.r.kat!=="Privatentnahme"?": "+x.r.kat:""))+(x.b.zahlart==="privatkarte"?" (private Karte, aus Kasse erstattet)":""), x.r.konto, fmtE(x.r.brutto), x.b.kbNr||""]); }
+  doc.autoTable({startY:y, head:[["Datum","Nr.","Händler","Buchung","Konto","Betrag","Kassenbuch-Nr."]], body, styles:{fontSize:8.5, cellPadding:1.5}, headStyles:{fillColor:[15,107,90]}, columnStyles:{0:{cellWidth:19},1:{cellWidth:21},2:{cellWidth:42},3:{cellWidth:46},4:{cellWidth:15},5:{halign:"right",cellWidth:20}}});
   if (!rows.length){ doc.text("Keine Barbelege oder Einlagen in diesem Monat.", 14, y+8); }
   pdfFoot(doc); return doc.output("arraybuffer");
 }
@@ -1854,10 +1873,10 @@ function kontData(list){
 function kontXlsx(list){
   if (!window.XLSX) throw new Error("Excel-Modul nicht geladen");
   const {bel, sums}=kontData(list);
-  const a=[["Zahlweg","Schon im Kassenbuch","Beleg-Nr.","Datum","Händler","Art","Konto","Kategorie","USt-Satz","Brutto","darin USt","Gegenkonto"]];
-  for (const x of bel) a.push([zwLabel(x.z), x.kb?"ja":"nein", x.b.nr, fmtD(x.b.datum), x.b.haendler||"", x.r.art, x.r.konto, x.r.kat, x.r.satz??"", x.r.brutto, ustOf(x.r.brutto,x.r.satz), x.r.gegen||""]);
+  const a=[["Zahlweg","Schon im Kassenbuch","Beleg-Nr.","Kassenbuch-Nr.","Datum","Händler","Art","Konto","Kategorie","USt-Satz","Brutto","darin USt","Gegenkonto"]];
+  for (const x of bel) a.push([zwLabel(x.z), x.kb?"ja":"nein", x.b.nr, x.b.kbNr||"", fmtD(x.b.datum), x.b.haendler||"", x.r.art, x.r.konto, x.r.kat, x.r.satz??"", x.r.brutto, ustOf(x.r.brutto,x.r.satz), x.r.gegen||""]);
   const s2=[["Konto","Kategorie","Art","USt-Satz","Brutto","darin USt","Anzahl Belege"]]; for (const e of sums) s2.push([e.konto, e.kat, e.art, e.satz??"", e.brutto, e.ust, e.n.size]);
-  const wb=XLSX.utils.book_new(); const w1=XLSX.utils.aoa_to_sheet(a); w1["!cols"]=[{wch:16},{wch:10},{wch:12},{wch:11},{wch:20},{wch:18},{wch:9},{wch:22},{wch:8},{wch:10},{wch:10},{wch:11}]; XLSX.utils.book_append_sheet(wb,w1,"Kontierung je Beleg");
+  const wb=XLSX.utils.book_new(); const w1=XLSX.utils.aoa_to_sheet(a); w1["!cols"]=[{wch:16},{wch:10},{wch:12},{wch:13},{wch:11},{wch:20},{wch:18},{wch:9},{wch:22},{wch:8},{wch:10},{wch:10},{wch:11}]; XLSX.utils.book_append_sheet(wb,w1,"Kontierung je Beleg");
   const w2=XLSX.utils.aoa_to_sheet(s2); w2["!cols"]=[{wch:9},{wch:24},{wch:18},{wch:8},{wch:11},{wch:10},{wch:8}]; XLSX.utils.book_append_sheet(wb,w2,"Summen je Konto");
   return XLSX.write(wb,{type:"array",bookType:"xlsx"});
 }
@@ -1870,7 +1889,7 @@ function kontPdf(list){
     if (y>260){ doc.addPage(); y=16; }
     doc.setFont("helvetica","bold"); doc.setFontSize(11); doc.text(`${g} · ${fmtE(xs.reduce((s,x)=>s+x.r.brutto,0))}`, 14, y+2); doc.setFont("helvetica","normal");
     doc.autoTable({startY:y+4, head:[["Nr.","Datum","Händler","Konto","Kategorie / Art","USt","Brutto","darin USt"]],
-      body: xs.map(x=>[x.b.nr, fmtD(x.b.datum), x.b.haendler||"", x.r.konto, x.r.art==="Ausgabe" ? x.r.kat : x.r.art+(x.r.kat&&x.r.kat!=="Privatentnahme"?": "+x.r.kat:""), satzTxt(x.r.satz), fmtE(x.r.brutto), x.r.satz?fmtE(ustOf(x.r.brutto,x.r.satz)):""]),
+      body: xs.map(x=>[x.b.kbNr ? x.b.nr+"\nKB "+x.b.kbNr : x.b.nr, fmtD(x.b.datum), x.b.haendler||"", x.r.konto, x.r.art==="Ausgabe" ? x.r.kat : x.r.art+(x.r.kat&&x.r.kat!=="Privatentnahme"?": "+x.r.kat:""), satzTxt(x.r.satz), fmtE(x.r.brutto), x.r.satz?fmtE(ustOf(x.r.brutto,x.r.satz)):""]),
       styles:{fontSize:8.3, cellPadding:1.4}, headStyles:{fillColor:[15,107,90]}, columnStyles:{6:{halign:"right"},7:{halign:"right"}}});
     y=doc.lastAutoTable.finalY+8;
   }
@@ -2020,7 +2039,7 @@ async function doExport(kind, btn){
     else if (kind==="kbxlsx"){ if(!kb.length){st.textContent="Keine Kassenbuch-Belege dabei.";return;} await save(`Kassenbuch-Liste_${tag}.xlsx`, kbXlsx(kb)); st.textContent+=warnOpen(kb); done.push(["kbExportiert", kb]); }
     else if (kind==="kontpdf"){ if(!kb.length){st.textContent="Keine Bar-Bewegungen.";return;} await save(`Kontierung_Kassenbuch_${tag}.pdf`, kontPdf(kb)); st.textContent+=warnOpen(kb); }
     else if (kind==="kontxlsx"){ if(!kb.length){st.textContent="Keine Bar-Bewegungen.";return;} await save(`Kontierung_Kassenbuch_${tag}.xlsx`, kontXlsx(kb)); st.textContent+=warnOpen(kb); }
-    else if (kind==="kontextf"){ if(!kb.length){st.textContent="Keine Bar-Bewegungen.";return;} await save(`EXTF_Kassenbuch_Kontierung_${tag}.csv`, datevKbCsv(kb)); st.textContent="DATEV-Buchungsstapel bereitgestellt (EXTF, nur Bar)."+(datevCfg.berater&&datevCfg.mandant ? "" : " Hinweis: Berater- und Mandantennummer fehlen noch (DATEV-Einstellungen).")+warnOpen(kb); }
+    else if (kind==="kontextf"){ if(!kb.length){st.textContent="Keine Bar-Bewegungen.";return;} await save(`EXTF_Kassenbuch_Kontierung_${tag}.csv`, datevKbCsv(kb)); const ohne=kb.filter(b=>!b.kbNr).length; st.textContent="DATEV-Buchungsstapel bereitgestellt (EXTF, nur Bar)."+(ohne ? ` ${ohne} von ${kb.length} Belegen haben noch keine Kassenbuch-Nr., dort steht die App-Nummer (Knopf „Kassenbuch-Nummern“).` : " Alle Belege tragen die Kassenbuch-Nr.")+(datevCfg.berater&&datevCfg.mandant ? "" : " Hinweis: Berater- und Mandantennummer fehlen noch (DATEV-Einstellungen).")+warnOpen(kb); }
     else if (kind==="kontcsv"){ if(!kb.length){st.textContent="Keine Bar-Bewegungen.";return;} const [a,b2]=xlsxCsvs(kontXlsx(kb)); await save(`Kontierung_Kassenbuch_${tag}.csv`, a.data); await save(`Kontierung_Summen_je_Konto_${tag}.csv`, b2.data); st.textContent="Kontierung als CSV bereitgestellt (2 Dateien)."+warnOpen(kb); }
     else if (kind==="kbcsv"){ if(!kb.length){st.textContent="Keine Kassenbuch-Belege dabei.";return;} await save(`Kassenbuch-Liste_${tag}.csv`, xlsxCsvs(kbXlsx(kb))[0].data); st.textContent+=warnOpen(kb); done.push(["kbExportiert", kb]); }
     else if (kind==="poscsv"){ if(!kb.length){st.textContent="Keine Bar-Bewegungen.";return;} const [a,b2]=xlsxCsvs(positionenXlsx(kb)); await save(`Einzelartikel_Kassenbuch_${tag}.csv`, a.data); if (b2) await save(`Einzelartikel_Buchungen_${tag}.csv`, b2.data); st.textContent="Einzelartikel als CSV bereitgestellt."; }
@@ -2599,6 +2618,74 @@ document.querySelectorAll(".askchips .chip").forEach(c=>c.onclick=()=>{ $("#askI
     // Sicherung: hängt die Spracherkennung (iPhone), nach 8 s ohne Text abbrechen und Tastatur-Diktat anbieten, spätestens nach 30 s beenden
     wach=setTimeout(()=>{ if (r!==rec) return; if (!gehört){ if (!an) kaputt=true; aufraeumen(); try{ r.abort(); }catch(e){} toast(an?"Ich habe nichts gehört. Tippe nochmal aufs Mikrofon und sprich gleich los.":"Die Spracheingabe reagiert nicht. Tippe nochmal aufs Mikrofon, dann öffnet sich die Tastatur mit Diktier-Taste."); } else wach=setTimeout(stoppen,22000); },8000);
     try { r.start(); mic.classList.add("an"); $("#askMic").hidden=false; } catch(e){ aufraeumen(); kaputt=true; tastatur(); } }; }
+// Kassenbuch-Nummern (Hotelsoftware) je Bar-Beleg: von Hand oder per Liste (Datum + Betrag)
+function kbNrSauber(v){ return String(v??"").trim().replace(/\.0+$/,"").replace(/[^A-Za-z0-9$&%*+\-\/]/g,"").slice(0,36); }
+const kbnDatum = b => b.buchungsdatum || b.datum || "";
+function kbnMonat(m){ const s0=curM; curM=m; try { return kbList(numbered()); } finally { curM=s0; } }
+function kbnBetraege(b){ const v=new Set(); if (b.betrag!=null) v.add(r2e(Math.abs(Number(b.betrag)))); try { let su=0; for (const r of kbZeilen(b)){ v.add(r2e(Math.abs(r.brutto))); su+=r.brutto; } v.add(r2e(Math.abs(su))); } catch(e){} return v; }
+async function kbnSetzen(id, nr){ try { await col.doc(id).update({kbNr: nr||null}); const b=belege.find(x=>x.id===id); if (b) b.kbNr=nr||null; return true; } catch(e){ toast("Speichern fehlgeschlagen."); return false; } }
+function kbnListe(){ const tb=$("#kbnBody"); tb.replaceChildren(); const l=kbnMonat(curM); let ohne=0;
+  for (const b of l){ const tr=document.createElement("tr"); const td=(t,c)=>{ const x=document.createElement("td"); if (t instanceof Node) x.append(t); else x.textContent=t; if (c) x.className=c; tr.append(x); return x; };
+    td(fmtD(kbnDatum(b))); const a=document.createElement("a"); a.textContent=b.haendler||"Beleg"; a.onclick=()=>openDlg(b.id); td(a); td(fmtE(b.betrag),"r"); td(b.nr,"kbnApp");
+    const inp=document.createElement("input"); inp.value=b.kbNr||""; inp.inputMode="numeric"; inp.maxLength=36; inp.className="kbnIn"; if (!b.kbNr) ohne++;
+    inp.onchange=async()=>{ const v=kbNrSauber(inp.value); inp.value=v; if (await kbnSetzen(b.id, v)){ inp.style.background="var(--accent-soft, #e6f4ef)"; kbnZaehlen(); } };
+    inp.onkeydown=e=>{ if (e.key==="Enter"){ e.preventDefault(); const all=[...document.querySelectorAll(".kbnIn")]; const n=all[all.indexOf(inp)+1]; if (n) n.focus(); else inp.blur(); } };
+    td(inp); tb.append(tr); }
+  if (!l.length){ const tr=document.createElement("tr"); const t=document.createElement("td"); t.colSpan=5; t.textContent="Keine Bar-Belege in "+mLabel(curM)+"."; tr.append(t); tb.append(tr); }
+  kbnZaehlen(); }
+function kbnZaehlen(){ const l=kbnMonat(curM), ohne=l.filter(b=>!b.kbNr).length; $("#kbnSum").textContent = `${mLabel(curM)}: ${l.length} Bar-Belege, ${l.length-ohne} mit Kassenbuch-Nr., ${ohne} ohne. Nummer eintippen, Enter springt zur nächsten Zeile. Wird sofort gespeichert. Anderer Monat: oben in der App umschalten.`; }
+function kbnZahl(v){ if (typeof v==="number") return Math.abs(v); let t=String(v??"").replace(/[€\s]/g,"").replace(/^[−–]/,"-"); if (!t) return null; if (/,\d{1,2}$/.test(t)) t=t.replace(/\./g,"").replace(",","."); else t=t.replace(/,/g,""); const n=Number(t); return isFinite(n) && n!==0 ? Math.abs(n) : null; }
+function kbnTag(v){ if (typeof v==="number" && v>20000 && v<80000){ const d=new Date(Math.round((v-25569)*864e5)); return d.toISOString().slice(0,10); }
+  if (v instanceof Date) return v.getFullYear()+"-"+String(v.getMonth()+1).padStart(2,"0")+"-"+String(v.getDate()).padStart(2,"0");
+  const t=String(v??"").trim(); let m=t.match(/^(\d{1,2})\.(\d{1,2})\.(\d{2,4})/); if (m){ const y=m[3].length===2?"20"+m[3]:m[3]; return `${y}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`; }
+  m=t.match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[0] : null; }
+let kbnErg=[];
+function kbnLesen(rows){ const norm=x=>String(x??"").toLowerCase().replace(/[^a-zäöü0-9]/g,"");
+  let hi=-1, H=null; for (let i=0;i<Math.min(rows.length,25);i++){ const h=rows[i].map(norm); if (h.some(x=>/datum|date/.test(x)) && h.some(x=>/betrag|brutto|ausgabe|summe|umsatz|soll|haben|einnahme/.test(x))){ hi=i; H=h; break; } }
+  if (hi<0) throw new Error("In der Liste wurden keine Spalten „Datum“ und „Betrag“ gefunden.");
+  const idx=re=>H.findIndex(x=>re.test(x)), all=re=>H.map((x,i)=>re.test(x)?i:-1).filter(i=>i>=0);
+  const eigene = idx(/kassenbuchnr|kassenbuchnummer|kassenbelegnr/)>=0;
+  const cNr = eigene ? idx(/kassenbuchnr|kassenbuchnummer|kassenbelegnr/) : idx(/^(beleg|belegnr|belegnummer|belegno|nr|nummer|bnr|belnr|kassenbeleg)$/)>=0 ? idx(/^(beleg|belegnr|belegnummer|belegno|nr|nummer|bnr|belnr|kassenbeleg)$/) : idx(/beleg/);
+  const cApp = eigene ? idx(/^belegnr$/) : -1, cDat=idx(/^datum$|belegdatum|buchungsdatum|datum|date/), cBet=all(/betrag|brutto|ausgabe|summe|umsatz|soll|haben|einnahme/).filter(i=>i!==cNr), cTxt=idx(/haendler|händler|text|bezeichnung|buchung|verwendung|artikel|beschreibung/);
+  if (cNr<0) throw new Error("In der Liste wurde keine Spalte mit der Kassenbuch-Nummer gefunden (z. B. „Kassenbuch-Nr.“ oder „Beleg-Nr.“).");
+  const out=[]; for (const r of rows.slice(hi+1)){ const nr=kbNrSauber(r[cNr]); if (!nr) continue; let bet=null; for (const i of cBet){ bet=kbnZahl(r[i]); if (bet) break; }
+    const tag=kbnTag(r[cDat]); if (!tag && !(cApp>=0 && r[cApp])) continue; out.push({nr, tag, bet, text: cTxt>=0 ? String(r[cTxt]??"").slice(0,60) : "", app: cApp>=0 ? String(r[cApp]??"").trim() : ""}); }
+  return out; }
+function kbnZuordnen(zeilen){ const kand=belege.filter(b=>imKassenbuch(b) && b.status!=="lesen" && b.datum), monate=new Map(), appNr=new Map();
+  for (const z of zeilen) if (z.app && /^\d{6}-\d{3}$/.test(z.app)){ const m=z.app.slice(0,4)+"-"+z.app.slice(4,6); if (!monate.has(m)) monate.set(m, kbnMonat(m)); }
+  for (const l of monate.values()) for (const b of l) appNr.set(b.nr, b.id);
+  const ben=new Set(), tok=t=>new Set(String(t||"").toLowerCase().split(/[^a-zäöüß0-9]+/).filter(w=>w.length>2)), erg=zeilen.map(z=>({z, b:null, st:"fe", alt:[]}));
+  // 1. App-Nummer, 2. gleicher Tag + Betrag eindeutig, 3. Rest: Vorschlag zum Prüfen
+  for (const e of erg){ const id=e.z.app && appNr.get(e.z.app); if (id){ e.b=belege.find(b=>b.id===id); e.st="ok"; ben.add(id); } }
+  const passt=(b,z,tage)=>{ if (!z.bet || !kbnBetraege(b).has(r2e(z.bet))) return false; if (!z.tag) return false; const d=Math.abs((new Date(kbnDatum(b))-new Date(z.tag))/864e5); return d<=tage || (b.buchungsdatum && Math.abs((new Date(b.datum)-new Date(z.tag))/864e5)<=tage); };
+  for (const e of erg){ if (e.b) continue; const c=kand.filter(b=>!ben.has(b.id) && passt(b,e.z,0));
+    let wahl=c.length===1 ? c[0] : null; if (c.length>1 && e.z.text){ const t=tok(e.z.text); const sc=c.map(b=>[...tok(b.haendler)].filter(w=>t.has(w)).length); const mx=Math.max(...sc); if (mx>0 && sc.filter(x=>x===mx).length===1) wahl=c[sc.indexOf(mx)]; }
+    if (wahl){ e.b=wahl; e.st="ok"; ben.add(wahl.id); } else if (c.length) e.alt=c; }
+  for (const e of erg){ if (e.b) continue; const c=e.alt.length ? e.alt.filter(b=>!ben.has(b.id)) : kand.filter(b=>!ben.has(b.id) && passt(b,e.z,4)); if (c.length){ e.alt=c; e.b=c[0]; e.st="pr"; ben.add(c[0].id); } }
+  const gesehen=new Set(); return erg.filter(e=>{ if (!e.b) return true; const k=e.b.id+"|"+e.z.nr; if (gesehen.has(k)) return false; gesehen.add(k); return true; }); }
+function kbnImpZeigen(){ const tb=$("#kbnImpBody"); tb.replaceChildren(); const n={ok:0,pr:0,fe:0}; for (const e of kbnErg) n[e.st]++;
+  const zeig=kbnErg.filter(e=>e.st!=="fe");
+  for (const e of zeig){ const tr=document.createElement("tr"); const td=(t,c)=>{ const x=document.createElement("td"); if (t instanceof Node) x.append(t); else x.textContent=t; if (c) x.className=c; tr.append(x); return x; };
+    td(`${e.z.tag?fmtD(e.z.tag):""} ${e.z.text}`.trim()); td(e.z.bet!=null?fmtE(e.z.bet):"","r"); td(e.z.nr);
+    const z=td(""); const sel=document.createElement("select"); const opts=[...(e.st==="ok"?[e.b]:e.alt)]; for (const b of opts){ const o=document.createElement("option"); o.value=b.id; o.textContent=`${fmtD(b.datum)} · ${b.haendler||"Beleg"} · ${fmtE(b.betrag)}${b.kbNr&&b.kbNr!==e.z.nr?" (bisher "+b.kbNr+")":""}`; sel.append(o); }
+    const o0=document.createElement("option"); o0.value=""; o0.textContent="– nicht übernehmen –"; sel.append(o0); sel.value=e.b?e.b.id:""; sel.onchange=()=>{ e.b=belege.find(b=>b.id===sel.value)||null; };
+    z.append(sel); if (e.st==="pr"){ const k=document.createElement("div"); k.className="kl"; k.style.color="var(--danger)"; k.textContent="Bitte prüfen: nicht eindeutig"; z.append(k); } tb.append(tr); }
+  $("#kbnImpSum").textContent=`${kbnErg.length} Zeilen mit Nummer gelesen. ${n.ok} sicher zugeordnet, ${n.pr} bitte prüfen (Auswahl ändern oder „nicht übernehmen“), ${n.fe} ohne passenden Bar-Beleg (z. B. Einnahmen), die werden ignoriert. Dann unten auf „Übernehmen“.`;
+  $("#kbnImp").hidden=false; $("#kbnListe").hidden=true; $("#kbnSum").hidden=true; $("#kbnUebern").hidden=!zeig.length; $("#kbnZurueck").hidden=false; $("#kbnFertig").hidden=true; }
+function kbnZurueck(){ $("#kbnImp").hidden=true; $("#kbnListe").hidden=false; $("#kbnSum").hidden=false; $("#kbnUebern").hidden=true; $("#kbnZurueck").hidden=true; $("#kbnFertig").hidden=false; kbnListe(); }
+$("#btnKbNr").onclick=()=>{ kbnZurueck(); kbndlg.showModal(); };
+$("#kbnClose").onclick=$("#kbnFertig").onclick=()=>{ kbndlg.close(); render(); };
+$("#kbnZurueck").onclick=kbnZurueck;
+$("#kbnWahl").onclick=()=>$("#kbnFile").click();
+$("#kbnFile").onchange=async e=>{ const f=e.target.files[0]; e.target.value=""; if (!f) return;
+  try { const buf=await f.arrayBuffer(); let wb; if (/\.(csv|txt)$/i.test(f.name)){ let t=new TextDecoder("utf-8").decode(buf); if (t.includes("�")) t=new TextDecoder("windows-1252").decode(buf); wb=XLSX.read(t,{type:"string", raw:true, FS: (t.split("\n")[0].split(";").length>1 ? ";" : undefined)}); } else wb=XLSX.read(buf,{type:"array", cellDates:true});
+    let zeilen=[]; for (const n of wb.SheetNames){ try { zeilen=zeilen.concat(kbnLesen(XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1, raw:true, defval:""}))); } catch(err){ if (wb.SheetNames.length===1) throw err; } }
+    if (!zeilen.length) throw new Error("In der Liste stehen keine Zeilen mit Kassenbuch-Nummer.");
+    kbnErg=kbnZuordnen(zeilen); kbnImpZeigen(); }
+  catch(err){ toast(err?.message||"Liste konnte nicht gelesen werden."); } };
+$("#kbnUebern").onclick=async()=>{ const l=kbnErg.filter(e=>e.st!=="fe" && e.b); let ok=0; $("#kbnUebern").disabled=true;
+  try { for (const e of l){ if (await kbnSetzen(e.b.id, e.z.nr)) ok++; } } finally { $("#kbnUebern").disabled=false; }
+  toast(`${ok} Kassenbuch-Nummern übernommen.`); kbnZurueck(); };
 $("#btnAblage2").onclick=()=>$("#btnAblage").click();
 // Meine Dateien
 const abldlg=$("#abldlg");
