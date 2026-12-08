@@ -10,7 +10,7 @@
 import type { Config, Context } from "@netlify/functions";
 import { createHash, randomBytes } from "node:crypto";
 import { dbx } from "../lib/db.mts";
-import { readSession, json, unauthorized, forbidden, sameOrigin, gesperrt } from "../lib/auth.mts";
+import { readSession, json, unauthorized, forbidden, sameOrigin, gesperrt, demoNein } from "../lib/auth.mts";
 import { seal, unseal } from "../lib/geheim.mts";
 import { graphReady, pkce, anmeldeUrl, codeTauschen, gget, GraphFehler } from "../lib/graph.mts";
 import { mailReady, adressen } from "../lib/mail.mts";
@@ -24,7 +24,7 @@ const zurueck = (req: Request, q: string) => new Response(null, { status: 303, h
 
 export default async (req: Request, context: Context) => {
   if (!sameOrigin(req)) return json({ error: "Nicht erlaubt." }, 403);
-  const who = await readSession(context);
+  const who = await readSession(context, req);
   const { aktion, id } = context.params; const db = dbx();
   if (aktion === "rueckruf" && req.method === "GET") {
     const u = new URL(req.url), state = u.searchParams.get("state") || "", code = u.searchParams.get("code") || "";
@@ -51,6 +51,7 @@ export default async (req: Request, context: Context) => {
 
   if (!who) return unauthorized();
   if (who.gesperrt) return gesperrt();
+  if (who.demo && req.method !== "GET") return demoNein();
   const inhaber = who.role === "inhaber";
   const cfg = async () => (await db.sql`SELECT * FROM postfach WHERE tenant_id = ${who.tenant}`)[0];
 

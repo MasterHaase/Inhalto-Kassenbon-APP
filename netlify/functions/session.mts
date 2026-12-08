@@ -1,10 +1,14 @@
 // Anmelden, Abmelden, „Wer bin ich?“, Passwort ändern und Schlüssel für den iPhone-Kurzbefehl
 import type { Config, Context } from "@netlify/functions";
 import { dbx } from "../lib/db.mts";
-import { checkLogin, setSessionCookie, readSession, whoById, json, unauthorized, COOKIE, newUploadToken, sameOrigin, hashPassword, verifyPassword, loginGesperrt, loginFehler, loginOk, makeTicket, readTicket, bumpSessionVer } from "../lib/auth.mts";
+import { checkLogin, setSessionCookie, readSession, whoById, json, unauthorized, COOKIE, newUploadToken, sameOrigin, hashPassword, verifyPassword, loginGesperrt, loginFehler, loginOk, makeTicket, readTicket, bumpSessionVer, makeSession, sessionVer } from "../lib/auth.mts";
+
+// Apps (z. B. Store-App) melden sich mit {"client":"app"} an und bekommen zusätzlich den Sitzungsschlüssel,
+// den sie danach als "Authorization: Bearer <token>" mitschicken. Browser bekommen ihn nie zu sehen (nur Cookie).
+const appToken = async (body: any, uid: string) => body?.client === "app" ? { token: makeSession(uid, await sessionVer(uid)) } : {};
 import { mfaStatus, mfaStart, mfaCheck, mfaActivate, mfaOff } from "../lib/mfa.mts";
 
-const antwort = async (who: any) => ({ user: who?.name, firma: who?.tenantName, rolle: who?.role, admin: who?.admin, gesperrt: who?.gesperrt, mfa: who ? (await mfaStatus(who.uid)).aktiv : false, emailLogin: who ? !who.uid.startsWith("env:") : false });
+const antwort = async (who: any) => ({ user: who?.name, firma: who?.tenantName, firmaId: who?.tenant, demo: !!who?.demo, rolle: who?.role, admin: who?.admin, gesperrt: who?.gesperrt, mfa: who ? (await mfaStatus(who.uid)).aktiv : false, emailLogin: who ? !who.uid.startsWith("env:") : false });
 
 export default async (req: Request, context: Context) => {
   const action = context.params.action;
@@ -21,7 +25,7 @@ export default async (req: Request, context: Context) => {
     if ((await mfaStatus(uid)).aktiv) return json({ mfa: true, ticket: makeTicket(uid) }); // zweiter Schritt: Code
     await loginOk(name);
     await setSessionCookie(context, uid);
-    return json(await antwort(await whoById(uid)));
+    return json({ ...(await antwort(await whoById(uid))), ...(await appToken(body, uid)) });
   }
 
   // Zweiter Schritt: Code aus der Authenticator-App oder Wiederherstellungscode
@@ -36,15 +40,16 @@ export default async (req: Request, context: Context) => {
     if (!(await mfaCheck(uid, body.code))) { await loginFehler(key); return json({ error: "Der Code stimmt nicht." }, 401); }
     await loginOk(key);
     await setSessionCookie(context, uid);
-    return json(await antwort(await whoById(uid)));
+    return json({ ...(await antwort(await whoById(uid))), ...(await appToken(body, uid)) });
   }
 
   if (action === "logout" && req.method === "POST") {
+    // Browser: Cookie löschen. App: Schlüssel einfach verwerfen (oder „ueberall-abmelden“ macht alle ungültig).
     context.cookies.delete({ name: COOKIE, path: "/" });
     return json({ ok: true });
   }
 
-  const who = await readSession(context);
+  const who = await readSession(context, req);
   if (action === "me") return who ? json(await antwort(who)) : unauthorized();
   if (!who) return unauthorized();
   const db = dbx();
@@ -60,7 +65,7 @@ export default async (req: Request, context: Context) => {
     await db.sql`UPDATE users SET pw_hash = ${hashPassword(neu)} WHERE id = ${who.uid}`;
     await bumpSessionVer(who.uid);              // alle anderen Geräte abmelden
     await setSessionCookie(context, who.uid);   // dieses Gerät bleibt angemeldet
-    return json({ ok: true });
+    return json({ ok: true, ...(await appToken(b, who.uid)) });
   }
 
   // Auf allen Geräten abmelden (auch dieses)
@@ -79,7 +84,7 @@ export default async (req: Request, context: Context) => {
     if (!(await mfaCheck(who.uid, b.code, true))) return json({ error: "Der Code stimmt nicht. Bitte die Uhrzeit am Handy prüfen und den aktuellen Code eingeben." }, 400);
     const codes = await mfaActivate(who.uid);
     await bumpSessionVer(who.uid); await setSessionCookie(context, who.uid); // andere Geräte müssen sich neu anmelden
-    return json({ ok: true, codes });
+    return json({ ok: true, codes, ...(await appToken(b, who.uid)) });
   }
   if (action === "mfa-aus" && req.method === "POST") {
     let b: any = {}; try { b = await req.json(); } catch {}

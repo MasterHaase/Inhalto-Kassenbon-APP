@@ -9,7 +9,7 @@ import type { Config, Context } from "@netlify/functions";
 import { randomBytes } from "node:crypto";
 import { eu } from "../lib/speicher.mts";
 import { dbx } from "../lib/db.mts";
-import { readSession, json, unauthorized, sameOrigin, gesperrt } from "../lib/auth.mts";
+import { readSession, json, unauthorized, sameOrigin, gesperrt, demoNein } from "../lib/auth.mts";
 import { mailReady, sendeMail, adressen, heuteGesendet, protokoll, MAX_ANHANG, MAILS_PRO_TAG } from "../lib/mail.mts";
 
 const MAX_PART = 4_200_000, MAX_PARTS = 12;
@@ -27,12 +27,13 @@ async function lesen(tenant: string, row: any): Promise<Uint8Array | null> {
 
 export default async (req: Request, context: Context) => {
   if (!sameOrigin(req)) return json({ error: "Nicht erlaubt." }, 403);
-  const who = await readSession(context);
+  const who = await readSession(context, req);
   if (!who) return unauthorized();
   if (who.gesperrt) return gesperrt();
   const db = dbx(), t = who.tenant, { id, n } = context.params;
 
   if (id === "senden" && req.method === "POST") {
+    if (who.demo) return demoNein();
     if (!mailReady()) return json({ error: "Der E-Mail-Versand ist noch nicht eingerichtet." }, 503);
     let b: any = {}; try { b = await req.json(); } catch {}
     const an = adressen(b.an), replyTo = adressen(b.replyTo)[0];

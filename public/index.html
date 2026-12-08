@@ -247,6 +247,9 @@ dialog::backdrop{background:rgba(10,20,16,.55)}
 #kbLogin .kbl-err{color:var(--danger,#b3261e);margin:0;font-size:.9rem}
 #kbLogin .kbl-buy{margin:2px 0 0;font-size:.9rem;text-align:center;color:var(--muted,#5d6b65)}
 #kbLogin .kbl-buy a{color:var(--accent,#0f6b5a);font-weight:600}
+#kbLogin .kbl-legal{margin:0;font-size:.78rem;text-align:center;color:var(--muted,#5d6b65)}
+#kbLogin .kbl-legal a{color:inherit}
+#kbDemo{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:50;background:#fff4d6;color:#5a4300;border:1px solid #e8cf86;border-radius:999px;padding:5px 14px;font-size:.82rem;box-shadow:0 2px 8px rgba(0,0,0,.08);pointer-events:none}
 .busy{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:80;display:flex;align-items:center;justify-content:center;padding:16px}
 .busy[hidden]{display:none}
 .busy .bx{background:var(--paper);color:var(--ink);border-radius:14px;padding:20px;max-width:420px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.3)}
@@ -1628,7 +1631,7 @@ const sdlg = $("#sdlg");
 function fillCfgForm(){
   const c=datevCfg; $("#sSkr").value=c.skr; $("#sBerater").value=c.berater||""; $("#sMandant").value=c.mandant||""; $("#sWj").value=c.wjMonat||"01";
   $("#sKasse").value=c.kasse; $("#sVk").value=c.vkKasse||""; $("#sNachtrag").value=["immer","exportiert","aus"].includes(c.nachtrag)?c.nachtrag:"immer"; $("#sBank").value=c.bank; $("#sKredit").value=c.kredit; $("#sPrivat").value=c.privat||KONTEN[c.skr].privat; $("#sEinlage").value=c.einlage||KONTEN[c.skr].einlage; $("#sStapel").value=["karte","bank"].includes(c.stapel)?c.stapel:"aus"; $("#sKred").value=c.kreditor||""; $("#sLen").value=String(c.kontenlaenge||"4"); $("#sSplit").value=c.split||"kategorie"; $("#sWe").checked=!!c.weAktiv; $("#sWe7").value=c.we7||""; $("#sWe19").value=c.we19||"";
-  $("#sMVon").value=c.mailVon||"buchhaltung@hotel-am-chiemsee.de"; $("#sMAn").value=c.mailAn||""; $("#sMCc").value=c.mailCc||""; $("#sMBetr").value=c.mailBetreff||MAIL_BETREFF; $("#sMText").value=c.mailText||MAIL_TEXT;
+  $("#sMVon").value=c.mailVon||(window.kbMe?.firmaId==="hotel"?"buchhaltung@hotel-am-chiemsee.de":""); $("#sMAn").value=c.mailAn||""; $("#sMCc").value=c.mailCc||""; $("#sMBetr").value=c.mailBetreff||MAIL_BETREFF; $("#sMText").value=c.mailText||MAIL_TEXT;
   const t=$("#sKat"); t.replaceChildren();
   for (const k of KAT){ const f=document.createElement("div"); f.className="fld"; const l=document.createElement("label"); l.textContent=k; const i=document.createElement("input"); i.inputMode="numeric"; i.maxLength=8; i.dataset.kat=k; i.value=c.kat[k]||""; l.htmlFor=i.id="sk_"+KAT.indexOf(k); f.append(l,i); t.append(f); }
 }
@@ -1928,7 +1931,7 @@ const cleanAddr = t => String(t||"").replace(/[\r\n]/g,"").split(/[;,]/).map(x=>
 function buildEml(p){
   const c=datevCfg, mon=mLabel(p.monat)+(p.nachtrag?" (Nachtrag)":""), teil=p.von>1?` (Teil ${p.teil} von ${p.von})`:"", rep=t=>String(t).split("{monat}").join(mon);
   const B="----=_Kassenbon_"+Date.now().toString(36);
-  const h=["X-Unsent: 1", "From: "+cleanAddr(c.mailVon||"buchhaltung@hotel-am-chiemsee.de"), "To: "+cleanAddr(c.mailAn)];
+  const h=["X-Unsent: 1", "From: "+cleanAddr(c.mailVon||(window.kbMe?.firmaId==="hotel"?"buchhaltung@hotel-am-chiemsee.de":"")), "To: "+cleanAddr(c.mailAn)];
   if (cleanAddr(c.mailCc)) h.push("Cc: "+cleanAddr(c.mailCc));
   h.push("Subject: "+encHdr(rep(c.mailBetreff||MAIL_BETREFF).replace(/[\r\n]/g," ")+teil), "MIME-Version: 1.0", `Content-Type: multipart/mixed; boundary="${B}"`, "", "--"+B,
     "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", wrap76(b64(new TextEncoder().encode((p.von>1?`Teil ${p.teil} von ${p.von}.\n\n`:"")+rep(c.mailText||MAIL_TEXT).replace(/\r?\n/g,"\r\n")))),

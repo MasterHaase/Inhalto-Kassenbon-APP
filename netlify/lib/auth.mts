@@ -18,7 +18,8 @@ export type Who = {
   tenantName: string;
   role: "inhaber" | "mitglied";
   admin: boolean;       // Betreiber der App (Kundenverwaltung)
-  gesperrt: boolean;    // Firma gesperrt (z. B. nicht bezahlt)
+  gesperrt: boolean;    // Firma gesperrt (z. B. nicht bezahlt) oder Demo abgelaufen
+  demo: boolean;        // Demo-Firma: Beispielbelege, kein Versand nach außen
 };
 
 function secret(): string {
@@ -138,8 +139,14 @@ export async function setSessionCookie(context: Context, uid: string) {
   });
 }
 
-function sessionUid(context: Context): { u: string; v: number } | null {
-  const raw = context.cookies.get(COOKIE);
+// Browser: Cookie. Apps (z. B. die Store-App) und andere Programme: Kopf "Authorization: Bearer <Sitzungsschlüssel>",
+// den sie beim Anmelden mit {"client":"app"} bekommen. Kurzbefehl-Schlüssel (kb_…) sind keine Sitzung.
+export function bearerSession(req?: Request): string | null {
+  const m = (req?.headers.get("authorization") || "").match(/^Bearer\s+([A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,})$/);
+  return m ? m[1] : null;
+}
+function sessionUid(context: Context, req?: Request): { u: string; v: number } | null {
+  const raw = context.cookies.get(COOKIE) || bearerSession(req);
   if (!raw) return null;
   const [payload, sig] = raw.split(".");
   if (!payload || !sig) return null;
@@ -159,17 +166,18 @@ export async function whoById(uid: string): Promise<Who | null> {
     const name = uid.slice(4);
     if (!envUsers().some(x => x.name === name)) return null; // fester Login wurde entfernt
     const t = await db.sql`SELECT name, status FROM tenants WHERE id = ${LEGACY_TENANT}`;
-    return { uid, name, tenant: LEGACY_TENANT, tenantName: t[0]?.name || "Hotel", role: "inhaber", admin: admins.includes(name), gesperrt: t[0]?.status === "gesperrt" };
+    return { uid, name, tenant: LEGACY_TENANT, tenantName: t[0]?.name || "Hotel", role: "inhaber", admin: admins.includes(name), gesperrt: t[0]?.status === "gesperrt", demo: false };
   }
-  const rows = await db.sql`SELECT u.id, u.email, u.name, u.role, u.disabled, u.tenant_id, t.name AS tname, t.status
+  const rows = await db.sql`SELECT u.id, u.email, u.name, u.role, u.disabled, u.tenant_id, t.name AS tname, t.status, t.demo, t.ablauf
     FROM users u JOIN tenants t ON t.id = u.tenant_id WHERE u.id = ${uid}`;
   const r = rows[0];
   if (!r || r.disabled) return null;
-  return { uid: r.id, name: r.name || r.email, tenant: r.tenant_id, tenantName: r.tname, role: r.role === "inhaber" ? "inhaber" : "mitglied", admin: admins.includes(String(r.email).toLowerCase()), gesperrt: r.status === "gesperrt" };
+  const abgelaufen = !!r.ablauf && new Date(r.ablauf).getTime() < Date.now();
+  return { uid: r.id, name: r.name || r.email, tenant: r.tenant_id, tenantName: r.tname, role: r.role === "inhaber" ? "inhaber" : "mitglied", admin: admins.includes(String(r.email).toLowerCase()), gesperrt: r.status === "gesperrt" || abgelaufen, demo: !!r.demo };
 }
 
-export async function readSession(context: Context): Promise<Who | null> {
-  const s = sessionUid(context);
+export async function readSession(context: Context, req?: Request): Promise<Who | null> {
+  const s = sessionUid(context, req);
   if (!s) return null;
   if (s.v !== (await sessionVer(s.u))) return null; // abgemeldet durch Passwortwechsel oder „Überall abmelden“
   return await whoById(s.u);
@@ -205,6 +213,7 @@ export function json(data: unknown, status = 200): Response {
 export const unauthorized = () => json({ error: "Bitte anmelden." }, 401);
 export const gesperrt = () => json({ error: "Dieses Konto ist gesperrt. Bitte wende dich an den Anbieter der App." }, 402);
 export const forbidden = () => json({ error: "Keine Berechtigung." }, 403);
+export const demoNein = () => json({ error: "In der Demo ist das ausgeschaltet: Die Demo verschickt keine E-Mails und sendet nichts an DATEV oder andere Programme." }, 403);
 
 // Schutz gegen fremde Seiten, die im Namen des Browsers schreiben wollen
 export function sameOrigin(req: Request): boolean {

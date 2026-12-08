@@ -9,7 +9,7 @@
 // Format der Daten: "inhalto.kassenbuch.v1" (JSON, siehe unten)
 import type { Config, Context } from "@netlify/functions";
 import { dbx } from "../lib/db.mts";
-import { readSession, json, unauthorized, forbidden, sameOrigin, gesperrt, newId } from "../lib/auth.mts";
+import { readSession, json, unauthorized, forbidden, sameOrigin, gesperrt, newId, demoNein } from "../lib/auth.mts";
 import { seal } from "../lib/geheim.mts";
 import { zielPruefen, senden, buchungHash } from "../lib/kassenbuch.mts";
 import { datevSenden } from "../lib/datev-upload.mts";
@@ -20,10 +20,11 @@ const AUTH = new Set(["keine", "bearer", "header", "basic"]);
 
 export default async (req: Request, context: Context) => {
   if (!sameOrigin(req)) return json({ error: "Nicht erlaubt." }, 403);
-  const who = await readSession(context);
+  const who = await readSession(context, req);
   if (!who) return unauthorized();
   if (who.gesperrt) return gesperrt();
   const { aktion, id } = context.params; const db = dbx();
+  if (who.demo && req.method !== "GET" && aktion !== "stand") return demoNein();
   const meine = async () => id ? (await db.sql`SELECT * FROM kassenbuch_api WHERE id = ${id} AND tenant_id = ${who.tenant}`)[0] : null;
   const log = (art: string, v: any, ok: boolean, status: string, monat: string | null = null, anzahl: number | null = null) =>
     Promise.all([db.sql`INSERT INTO kassenbuch_log (tenant_id, api_id, uid, art, monat, anzahl, ok, status) VALUES (${who.tenant}, ${v.id}, ${who.uid}, ${art}, ${monat}, ${anzahl}, ${ok}, ${status.slice(0, 300)})`,

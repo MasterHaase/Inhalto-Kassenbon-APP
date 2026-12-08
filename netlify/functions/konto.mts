@@ -8,16 +8,23 @@
 // POST   /api/konto/kunden               Firma + Inhaber anlegen (Betreiber) {firma, email, name}
 // PATCH  /api/konto/kunden/:id           Status, bezahlt bis, Notiz (Betreiber)
 // POST   /api/konto/kunden/:id/reset     Inhaber: neues Startpasswort, Zwei-Faktor aus (Betreiber)
+// GET    /api/konto/einladungen          offene Einladungslinks (Betreiber: alle neuen Firmen + eigenes Team; Inhaber: eigenes Team)
+// POST   /api/konto/einladungen          Einladungslink erzeugen {art: "firma"|"team", firma, email, rolle, bezahlt_bis, notiz, tage}
+// DELETE /api/konto/einladungen/:id      Einladung zurückziehen
+// POST   /api/konto/demo                 Demo-Firma mit Beispielbelegen anlegen (Betreiber) {tage, name}
+// POST   /api/konto/kunden/:id/loeschen  Demo-Firma samt Daten löschen (Betreiber, nur Demo-Firmen)
 import type { Config, Context } from "@netlify/functions";
 import { dbx } from "../lib/db.mts";
 import { sicherungStore, lesen, wiederherstellen, starteSicherung } from "../lib/sicherung.mts";
 import { readSession, json, unauthorized, forbidden, sameOrigin, hashPassword, newPassword, newId, normEmail, validEmail, bumpSessionVer } from "../lib/auth.mts";
+import { einladungErzeugen } from "../lib/einladung.mts";
+import { demoAnlegen } from "../lib/demo.mts";
 
 const ID_RE = /^[a-z0-9_-]{2,40}$/;
 
 export default async (req: Request, context: Context) => {
   if (!sameOrigin(req)) return json({ error: "Nicht erlaubt." }, 403);
-  const who = await readSession(context);
+  const who = await readSession(context, req);
   if (!who) return unauthorized();
   const db = dbx();
   const { bereich, id, aktion } = context.params;
@@ -61,6 +68,50 @@ export default async (req: Request, context: Context) => {
     return json({ error: "Methode nicht erlaubt." }, 405);
   }
 
+  /* ---------- Einladungslinks ---------- */
+  if (bereich === "einladungen") {
+    if (who.role !== "inhaber" && !who.admin) return forbidden();
+    if (who.demo) return json({ error: "In der Demo können keine Einladungen erstellt werden." }, 403);
+    if (req.method === "GET" && !id) {
+      const rows = who.admin
+        ? await db.sql`SELECT e.token_hash AS id, e.tenant_id, e.firma, e.email, e.rolle, e.bezahlt_bis, e.notiz, e.created_at, e.expires_at, e.used_at, t.name AS tname
+            FROM einladungen e LEFT JOIN tenants t ON t.id = e.tenant_id WHERE (e.tenant_id IS NULL OR e.tenant_id = ${who.tenant}) AND (e.used_at IS NULL OR e.used_at > NOW() - INTERVAL '30 days') ORDER BY e.created_at DESC LIMIT 50`
+        : await db.sql`SELECT e.token_hash AS id, e.tenant_id, e.firma, e.email, e.rolle, e.bezahlt_bis, e.notiz, e.created_at, e.expires_at, e.used_at, t.name AS tname
+            FROM einladungen e LEFT JOIN tenants t ON t.id = e.tenant_id WHERE e.tenant_id = ${who.tenant} AND (e.used_at IS NULL OR e.used_at > NOW() - INTERVAL '30 days') ORDER BY e.created_at DESC LIMIT 50`;
+      return json({ einladungen: rows.map((r: any) => ({ ...r, art: r.tenant_id ? "team" : "firma" })) });
+    }
+    if (req.method === "POST" && !id) {
+      const b: any = await body();
+      const art = b.art === "firma" ? "firma" : "team";
+      if (art === "firma" && !who.admin) return forbidden();
+      if (art === "team" && who.role !== "inhaber") return forbidden();
+      const email = b.email ? normEmail(b.email) : null;
+      if (email && !validEmail(email)) return json({ error: "Bitte eine gültige E-Mail-Adresse angeben oder das Feld leer lassen." }, 400);
+      if (email && (await db.sql`SELECT 1 FROM users WHERE email = ${email}`).length) return json({ error: "Diese E-Mail-Adresse hat schon einen Zugang." }, 409);
+      const r = await einladungErzeugen({
+        tenant: art === "team" ? who.tenant : null, firma: art === "firma" ? String(b.firma || "").trim().slice(0, 120) || null : null, email,
+        rolle: art === "firma" ? "inhaber" : (b.rolle === "inhaber" ? "inhaber" : "mitglied"),
+        bezahlt_bis: art === "firma" && /^\d{4}-\d{2}-\d{2}$/.test(String(b.bezahlt_bis || "")) ? b.bezahlt_bis : null,
+        notiz: art === "firma" ? String(b.notiz || "").slice(0, 500) || null : null, tage: Number(b.tage) || 14, von: who.uid,
+      });
+      return json({ ok: true, link: `${new URL(req.url).origin}/einladung.html#${r.token}`, gueltig_bis: r.expires });
+    }
+    if (req.method === "DELETE" && id && /^[a-f0-9]{64}$/.test(id)) {
+      const r = who.admin
+        ? await db.sql`DELETE FROM einladungen WHERE token_hash = ${id} AND used_at IS NULL AND (tenant_id IS NULL OR tenant_id = ${who.tenant}) RETURNING 1`
+        : await db.sql`DELETE FROM einladungen WHERE token_hash = ${id} AND used_at IS NULL AND tenant_id = ${who.tenant} RETURNING 1`;
+      return r.length ? json({ ok: true }) : json({ error: "Einladung nicht gefunden." }, 404);
+    }
+    return json({ error: "Methode nicht erlaubt." }, 405);
+  }
+
+  /* ---------- Demo-Zugang (nur Betreiber) ---------- */
+  if (bereich === "demo" && req.method === "POST") {
+    if (!who.admin) return forbidden();
+    const b: any = await body();
+    return json({ ok: true, ...(await demoAnlegen(Number(b.tage) || 14, b.name)) });
+  }
+
   if (bereich === "firma" && req.method === "PATCH") {
     if (who.role !== "inhaber") return forbidden();
     const b: any = await body();
@@ -77,7 +128,7 @@ export default async (req: Request, context: Context) => {
       const monat = new Date().toISOString().slice(0, 7);
       const vor = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() - 1, 1)).toISOString().slice(0, 7);
       const rows = await db.sql`
-        SELECT t.id, t.name, t.status, t.bezahlt_bis, t.notiz, t.created_at, t.stripe_subscription,
+        SELECT t.id, t.name, t.status, t.bezahlt_bis, t.notiz, t.created_at, t.stripe_subscription, t.demo, t.ablauf,
           (SELECT COUNT(*) FROM users u WHERE u.tenant_id = t.id AND NOT u.disabled) AS benutzer,
           (SELECT string_agg(u.email, ', ') FROM users u WHERE u.tenant_id = t.id AND u.role = 'inhaber') AS inhaber,
           (SELECT COUNT(*) FROM docs d WHERE d.tenant_id = t.id AND d.col = 'belege' AND NOT d.deleted) AS belege,
@@ -111,6 +162,22 @@ export default async (req: Request, context: Context) => {
       await db.sql`UPDATE users SET pw_hash = ${hashPassword(pw)} WHERE id = ${u.id}`;
       await db.sql`DELETE FROM mfa WHERE uid = ${u.id}`; await bumpSessionVer(u.id);
       return json({ ok: true, email: u.email, passwort: pw });
+    }
+    // Demo-Firma samt Beispieldaten löschen (echte Kunden lassen sich hier nicht löschen)
+    if (req.method === "POST" && id && ID_RE.test(id) && aktion === "loeschen") {
+      const t = (await db.sql`SELECT demo FROM tenants WHERE id = ${id}`)[0];
+      if (!t) return json({ error: "Kunde nicht gefunden." }, 404);
+      if (!t.demo) return json({ error: "Nur Demo-Firmen können gelöscht werden." }, 400);
+      const uids = (await db.sql`SELECT id FROM users WHERE tenant_id = ${id}`).map((r: any) => r.id);
+      for (const u of uids) { await db.sql`DELETE FROM mfa WHERE uid = ${u}`; await db.sql`DELETE FROM session_ver WHERE uid = ${u}`; }
+      await db.sql`DELETE FROM upload_tokens WHERE tenant_id = ${id}`;
+      await db.sql`DELETE FROM docs WHERE tenant_id = ${id}`;
+      await db.sql`DELETE FROM usage WHERE tenant_id = ${id}`;
+      await db.sql`DELETE FROM einladungen WHERE tenant_id = ${id}`;
+      await db.sql`DELETE FROM users WHERE tenant_id = ${id}`;
+      try { await db.sql`DELETE FROM tenants WHERE id = ${id} AND demo`; }
+      catch { await db.sql`UPDATE tenants SET status = 'gesperrt', ablauf = NOW() WHERE id = ${id}`; return json({ ok: true, info: "Die Demo hatte weitere Daten und wurde nur gesperrt." }); }
+      return json({ ok: true });
     }
     if (req.method === "PATCH" && id && ID_RE.test(id)) {
       const b: any = await body();

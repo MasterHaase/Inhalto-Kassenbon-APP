@@ -39,7 +39,7 @@ function masse(b: Uint8Array, type: string): { w?: number; h?: number } {
 
 export default async (req: Request, context: Context) => {
   if (req.method !== "POST") return json({ error: "Bitte per POST senden." }, 405);
-  const who = (await userFromToken(req)) || (await readSession(context));
+  const who = (await userFromToken(req)) || (await readSession(context, req));
   if (!who) return unauthorized();
   if (who.gesperrt) return gesperrt();
   const user = who.uid;

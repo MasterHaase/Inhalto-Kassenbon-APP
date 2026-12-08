@@ -37,6 +37,11 @@ button.danger{color:var(--warn)}
 .pill.off{background:#fbe9e9;color:#8a1f1f}
 .acts{display:flex;gap:6px;flex-wrap:wrap}
 .tbl td .acts{flex-wrap:nowrap}
+.link{display:flex;gap:6px;align-items:center;margin:6px 0}
+.link input{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.85rem}
+h3{font-size:.98rem;margin:18px 0 8px}
+footer{margin-top:24px;font-size:.85rem;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px 16px}
+footer a{color:var(--muted)}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -99,6 +104,15 @@ button.danger{color:var(--warn)}
       </div>
       <button class="primary" type="submit">Hinzufügen</button>
     </form>
+    <div id="teamEinl" hidden>
+      <h3>Oder: Einladungslink schicken</h3>
+      <p class="muted">Die Person legt ihr Passwort selbst fest. Der Link gilt einmal und 14 Tage lang.</p>
+      <form id="fTeamEinl" class="row" style="align-items:end">
+        <label>E-Mail (optional, dann nur für diese Adresse)<input name="email" type="email" autocomplete="off"></label>
+        <label>Rolle<select name="rolle"><option value="mitglied">Mitarbeiter</option><option value="inhaber">Inhaber (darf Team verwalten)</option></select></label>
+        <button type="submit">Link erstellen</button>
+      </form>
+    </div>
     <p class="msg" id="mTeam" hidden></p>
   </section>
 
@@ -117,6 +131,30 @@ button.danger{color:var(--warn)}
       <label>Notiz<input name="notiz" placeholder="z. B. Rechnung 2026-001, 99 €"></label>
       <button class="primary" type="submit">Kunden anlegen</button>
     </form>
+
+    <h3>Einladungslink für einen neuen Kunden</h3>
+    <p class="muted">Der Kunde öffnet den Link, trägt Firma, Name, E-Mail und sein eigenes Passwort ein, bestätigt AGB, Datenschutz und AVV und ist sofort drin, mit einer eigenen, leeren Firma. Der Link gilt einmal.</p>
+    <form id="fKundeEinl">
+      <div class="row">
+        <label>Firma (Vorschlag, optional)<input name="firma"></label>
+        <label>E-Mail (optional, dann nur für diese Adresse)<input name="email" type="email"></label>
+        <label>Bezahlt bis (optional)<input name="bezahlt_bis" type="date"></label>
+        <label>Link gültig<select name="tage"><option value="7">7 Tage</option><option value="14" selected>14 Tage</option><option value="30">30 Tage</option></select></label>
+      </div>
+      <label>Notiz<input name="notiz" placeholder="z. B. Interessent Müller, Testphase bis Ende Januar"></label>
+      <button class="primary" type="submit">Einladungslink erstellen</button>
+    </form>
+
+    <h3>Demo-Zugang für eine Vorführung</h3>
+    <p class="muted">Legt eine eigene Demo-Firma mit 12 Beispielbelegen an (erfundene Händler, aktueller und letzter Monat). In der Demo geht nichts nach außen: keine E-Mails, nichts an DATEV, kein Postfach. Höchstens 30 neue Belege zum Auslesen. Nach Ablauf ist die Demo gesperrt, löschen kannst du sie in der Tabelle oben.</p>
+    <form id="fDemo" class="row" style="align-items:end">
+      <label>Name der Demo-Firma<input name="name" placeholder="z. B. Demo Pension Sonnenhof"></label>
+      <label>Gültig<select name="tage"><option value="3">3 Tage</option><option value="7">7 Tage</option><option value="14" selected>14 Tage</option><option value="30">30 Tage</option></select></label>
+      <button class="primary" type="submit">Demo-Zugang erstellen</button>
+    </form>
+
+    <h3>Offene Einladungen</h3>
+    <div class="wrap"><table class="tbl"><thead><tr><th>Für</th><th>E-Mail</th><th>Gültig bis</th><th>Status</th><th></th></tr></thead><tbody id="einlBody"></tbody></table></div>
     <p class="msg" id="mKunden" hidden></p>
   </section>
 
@@ -131,6 +169,7 @@ button.danger{color:var(--warn)}
     <div class="wrap" style="margin-top:12px"><table class="tbl"><thead><tr><th>Start</th><th>Ergebnis</th></tr></thead><tbody id="sichLog"></tbody></table></div>
     <p class="msg" id="mSich" hidden></p>
   </section>
+  <footer><a href="impressum.html">Impressum</a><a href="datenschutz.html">Datenschutz</a><a href="agb.html">AGB</a><a href="avv.html">Auftragsverarbeitung (AVV)</a></footer>
 </main>
 <script src="lib/qrcode.js"></script>
 <script>
@@ -155,12 +194,12 @@ function msg(el, text, err) { el.innerHTML = text; el.className = "msg" + (err ?
 let me = null;
 async function start() {
   me = await api("/api/session/me");
-  $("#ichTxt").innerHTML = `<b>${esc(me.user)}</b> · ${esc(me.firma)} · ${me.rolle === "inhaber" ? "Inhaber" : "Mitarbeiter"}${me.admin ? " · Betreiber" : ""}`;
+  $("#ichTxt").innerHTML = `<b>${esc(me.user)}</b> · ${esc(me.firma)} · ${me.rolle === "inhaber" ? "Inhaber" : "Mitarbeiter"}${me.admin ? " · Betreiber" : ""}${me.demo ? ' · <span class="pill">Demo</span>' : ""}`;
   $("#secPw").hidden = !me.emailLogin;
   mfaZeigen();
   $("#secTeam").hidden = false;
   await team();
-  if (me.admin) { $("#secKunden").hidden = false; await kunden(); $("#secSich").hidden = false; await sicherung(); }
+  if (me.admin) { $("#secKunden").hidden = false; await kunden(); await einladungen(); $("#secSich").hidden = false; await sicherung(); }
 }
 
 async function team() {
@@ -168,7 +207,8 @@ async function team() {
   const inh = t.rolle === "inhaber";
   if (t.bezahlt_bis) { $("#aboTxt").hidden = false; $("#aboTxt").textContent = "Bezahlt bis " + fmtD(t.bezahlt_bis) + (t.abo ? " · verlängert sich automatisch, solange das Abo läuft" : ""); }
   $("#btnAbo").hidden = !(inh && t.abo);
-  $("#fTeam").hidden = !inh;
+  $("#fTeam").hidden = !inh || !!me.demo;
+  $("#teamEinl").hidden = !inh || !!me.demo;
   $("#teamBody").innerHTML = t.benutzer.length ? t.benutzer.map(u => `<tr>
     <td>${esc(u.name || "–")}</td><td>${esc(u.email)}</td>
     <td>${u.role === "inhaber" ? "Inhaber" : "Mitarbeiter"} ${u.disabled ? '<span class="pill off">gesperrt</span>' : ""}</td>
@@ -180,13 +220,13 @@ async function team() {
 async function kunden() {
   const k = await api("/api/konto/kunden");
   $("#kundenBody").innerHTML = k.kunden.map(x => `<tr>
-    <td><b>${esc(x.name)}</b>${x.notiz ? `<br><span class="muted">${esc(x.notiz)}</span>` : ""}</td>
+    <td><b>${esc(x.name)}</b>${x.demo ? ` <span class="pill">Demo bis ${fmtD(x.ablauf)}</span>` : ""}${x.notiz ? `<br><span class="muted">${esc(x.notiz)}</span>` : ""}</td>
     <td>${esc(x.inhaber || "–")}<br><span class="muted">${x.benutzer} Login(s)</span></td>
     <td><span class="pill ${x.status === "gesperrt" ? "off" : ""}">${x.status}</span></td>
     <td><input type="date" value="${x.bezahlt_bis ? String(x.bezahlt_bis).slice(0, 10) : ""}" data-bis="${x.id}" style="min-width:140px"></td>
     <td>${x.belege}</td><td>${fmtMB(x.bytes)}</td>
     <td>${x.ai_monat} / ${x.ai_vormonat}</td><td>${kosten(x.in_monat, x.out_monat)}</td>
-    <td><div class="acts">${x.id === "hotel" ? "" : `<button class="small ${x.status === "gesperrt" ? "" : "danger"}" data-status="${x.id}" data-neu="${x.status === "gesperrt" ? "aktiv" : "gesperrt"}">${x.status === "gesperrt" ? "Freischalten" : "Sperren"}</button>`}${x.inhaber ? `<button class="small" data-kreset="${x.id}" title="Neues Startpasswort für den Inhaber, Zwei-Faktor wird ausgeschaltet">Zugang zurücksetzen</button>` : ""}</div></td></tr>`).join("");
+    <td><div class="acts">${x.id === "hotel" ? "" : `<button class="small ${x.status === "gesperrt" ? "" : "danger"}" data-status="${x.id}" data-neu="${x.status === "gesperrt" ? "aktiv" : "gesperrt"}">${x.status === "gesperrt" ? "Freischalten" : "Sperren"}</button>`}${x.inhaber ? `<button class="small" data-kreset="${x.id}" title="Neues Startpasswort für den Inhaber, Zwei-Faktor wird ausgeschaltet">Zugang zurücksetzen</button>` : ""}${x.demo ? `<button class="small danger" data-dloesch="${x.id}">Demo löschen</button>` : ""}</div></td></tr>`).join("");
   $("#sichFirma").innerHTML = k.kunden.map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("");
 }
 
@@ -204,6 +244,16 @@ document.addEventListener("click", async e => {
       if (!confirmText("Zugang zurücksetzen?")) return;
       const r = await api(`/api/konto/kunden/${b.dataset.kreset}/reset`, { method: "POST" });
       msg($("#mKunden"), `Neues Startpasswort für ${esc(r.email)}: <span class="pw">${esc(r.passwort)}</span><br>Zwei-Faktor-Anmeldung wurde ausgeschaltet. Bitte jetzt notieren.`);
+    } else if (b.dataset.dloesch) {
+      if (!confirmText("Demo mit allen Beispieldaten löschen?")) return;
+      const r = await api(`/api/konto/kunden/${b.dataset.dloesch}/loeschen`, { method: "POST", body: "{}" }); await kunden();
+      msg($("#mKunden"), esc(r.info || "Demo gelöscht."));
+    } else if (b.dataset.einlweg) {
+      if (!confirmText("Einladung zurückziehen?")) return;
+      await api(`/api/konto/einladungen/${b.dataset.einlweg}`, { method: "DELETE" }); await einladungen();
+    } else if (b.dataset.kopie) {
+      const i = document.getElementById(b.dataset.kopie); i.select();
+      try { await navigator.clipboard.writeText(i.value); b.textContent = "Kopiert ✓"; } catch { document.execCommand("copy"); b.textContent = "Kopiert ✓"; }
     } else if (b.dataset.status) {
       await api(`/api/konto/kunden/${b.dataset.status}`, { method: "PATCH", body: JSON.stringify({ status: b.dataset.neu }) }); await kunden();
     }
@@ -240,6 +290,44 @@ $("#fKunde").addEventListener("submit", async e => {
     msg($("#mKunden"), `Kunde angelegt. Zugang: <b>${esc(r.email)}</b>, Startpasswort: <span class="pw">${esc(r.passwort)}</span><br>Bitte jetzt notieren und dem Kunden geben. Anmeldung unter <b>${esc(location.origin)}</b>.`);
   } catch (err) { msg($("#mKunden"), esc(err.message), true); }
 });
+/* ---------- Einladungslinks und Demo ---------- */
+let linkNr = 0;
+function linkHtml(link, text) {
+  const id = "lnk" + (++linkNr);
+  return `${text}<div class="link"><input id="${id}" readonly value="${esc(link)}"><button type="button" class="small" data-kopie="${id}">Kopieren</button></div>`;
+}
+async function einladungen() {
+  const r = await api("/api/konto/einladungen");
+  const jetzt = Date.now();
+  $("#einlBody").innerHTML = r.einladungen.length ? r.einladungen.map(e => {
+    const ab = new Date(e.expires_at).getTime() < jetzt;
+    const st = e.used_at ? `angenommen ${fmtD(e.used_at)}` : ab ? "abgelaufen" : "offen";
+    return `<tr><td>${e.art === "firma" ? `Neue Firma${e.firma ? ": " + esc(e.firma) : ""}` : `Team ${esc(e.tname || "")} (${e.rolle === "inhaber" ? "Inhaber" : "Mitarbeiter"})`}${e.notiz ? `<br><span class="muted">${esc(e.notiz)}</span>` : ""}</td>
+      <td>${esc(e.email || "beliebig")}</td><td>${fmtD(e.expires_at)}</td><td><span class="pill ${st === "offen" ? "" : "off"}">${st}</span></td>
+      <td>${!e.used_at && !ab ? `<button class="small danger" data-einlweg="${e.id}">Zurückziehen</button>` : ""}</td></tr>`; }).join("")
+    : `<tr><td colspan="5" class="muted">Keine offenen Einladungen.</td></tr>`;
+}
+const einlText = (r, wer) => linkHtml(r.link, `<b>Einladungslink erstellt</b> (gültig bis ${fmtD(r.gueltig_bis)}). Schick ihn ${wer} per E-Mail oder WhatsApp. Der Link wird nur jetzt angezeigt:`);
+$("#fTeamEinl").addEventListener("submit", async e => {
+  e.preventDefault(); const f = e.target;
+  try { const r = await api("/api/konto/einladungen", { method: "POST", body: JSON.stringify({ art: "team", email: f.email.value, rolle: f.rolle.value }) });
+    f.reset(); msg($("#mTeam"), einlText(r, "der Person")); if (me.admin) await einladungen(); }
+  catch (err) { msg($("#mTeam"), esc(err.message), true); }
+});
+$("#fKundeEinl").addEventListener("submit", async e => {
+  e.preventDefault(); const f = e.target;
+  try { const r = await api("/api/konto/einladungen", { method: "POST", body: JSON.stringify({ art: "firma", firma: f.firma.value, email: f.email.value, bezahlt_bis: f.bezahlt_bis.value, notiz: f.notiz.value, tage: f.tage.value }) });
+    f.reset(); msg($("#mKunden"), einlText(r, "dem Kunden")); await einladungen(); }
+  catch (err) { msg($("#mKunden"), esc(err.message), true); }
+});
+$("#fDemo").addEventListener("submit", async e => {
+  e.preventDefault(); const f = e.target, btn = f.querySelector("button"); btn.disabled = true;
+  try { const r = await api("/api/konto/demo", { method: "POST", body: JSON.stringify({ name: f.name.value, tage: f.tage.value }) });
+    f.reset(); await kunden();
+    msg($("#mKunden"), `<b>Demo-Zugang fertig</b> (gültig bis ${fmtD(r.ablauf)}).<br>Adresse: <b>${esc(location.origin)}</b><br>Login: <span class="pw">${esc(r.email)}</span><br>Passwort: <span class="pw">${esc(r.passwort)}</span><br>Tipp: In einem privaten Browserfenster öffnen, dann bleibst du hier angemeldet. Das Passwort wird nur jetzt angezeigt.`); }
+  catch (err) { msg($("#mKunden"), esc(err.message), true); } finally { btn.disabled = false; }
+});
+
 $("#btnLogout").addEventListener("click", async () => { await fetch("/api/session/logout", { method: "POST" }); location.href = "./"; });
 
 start().catch(err => { $("#ichTxt").textContent = err.message; });

@@ -81,7 +81,7 @@ export default async (req: Request, context: Context) => {
   /* ---------- Kundenportal ---------- */
   if (aktion === "portal" && req.method === "POST") {
     if (!sameOrigin(req)) return json({ error: "Nicht erlaubt." }, 403);
-    const who = await readSession(context); if (!who) return unauthorized();
+    const who = await readSession(context, req); if (!who) return unauthorized();
     if (who.role !== "inhaber") return forbidden();
     const t = (await db.sql`SELECT stripe_customer FROM tenants WHERE id = ${who.tenant}`)[0];
     if (!t?.stripe_customer) return json({ error: "Für deine Firma gibt es kein Online-Abo. Bitte wende dich an den Anbieter." }, 404);
